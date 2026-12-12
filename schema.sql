@@ -635,3 +635,38 @@ end $$;
 insert into public.rtgs_admins (user_id)
 select id from auth.users where lower(email) = lower('YOUR_EMAIL_HERE')
 on conflict do nothing;
+
+-- 10. Sign-up helper: pick a ScratchPath username that does not collide.
+--     RTGS sign-ups share auth.users with ScratchPath, whose handle_new_user trigger
+--     inserts into public.profiles(username UNIQUE). A colliding username makes the
+--     whole sign-up fail with "Database error saving new user". The client calls this
+--     before auth.signUp and passes the result as user metadata.
+create or replace function public.rtgs_unique_username(p_handle text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_base text := regexp_replace(lower(coalesce(p_handle, '')), '[^a-z0-9_]', '', 'g');
+  v_try  text;
+  v_n    int := 1;
+begin
+  if char_length(v_base) < 2 then
+    v_base := 'golfer';
+  end if;
+  v_base := left(v_base, 24);
+  v_try := v_base;
+  while exists (select 1 from public.profiles where lower(username) = v_try) loop
+    v_n := v_n + 1;
+    v_try := v_base || v_n::text;
+    if v_n > 500 then
+      v_try := v_base || '_' || substr(md5(random()::text), 1, 6);
+      exit;
+    end if;
+  end loop;
+  return v_try;
+end;
+$$;
+revoke all on function public.rtgs_unique_username(text) from public;
+grant execute on function public.rtgs_unique_username(text) to anon, authenticated;

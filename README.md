@@ -15,7 +15,7 @@ to https://rtgs-markets.pages.dev within about a minute. No build step.
 `schema.sql` has been applied to the ScratchPath Supabase project and the 20
 starter markets are loaded. Direct writes to `rtgs_docs` are restricted by RLS
 to accounts in `rtgs_admins`. Regular bettors register handles and execute
-trades through atomic Postgres RPCs (`rtgs_register_player`, `rtgs_trade`).
+trades through atomic Postgres RPCs (`rtgs_register_player`, `rtgs_trade`); sign-up asks `rtgs_unique_username` for a ScratchPath username that will not collide.
 Commissioner actions (`rtgs_resolve_market`, `rtgs_cancel_market`,
 `rtgs_grant_cash`, `rtgs_reset_season`) also run atomically in Postgres.
 To add another commissioner, run the last statement of `schema.sql` with their

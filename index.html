@@ -1422,8 +1422,12 @@ async function doAuth(tab){
       if(handle.length<2)throw new Error('Pick a handle first (at least 2 characters).');
       if(Object.values(S.players).some(p=>(p.handle||'').toLowerCase()===handle.toLowerCase()))throw new Error('That handle is already taken.');
       try{localStorage.setItem('rtgs-pending-handle',handle)}catch(e){}
-      const{data,error}=await S.sb.auth.signUp({email,password:pass,options:{data:{full_name:handle,username:handle.toLowerCase().replace(/[^a-z0-9_]/g,'')}}});
+      /* Shared auth with ScratchPath: profiles.username is UNIQUE, so ask the server for a free one. */
+      let username=handle.toLowerCase().replace(/[^a-z0-9_]/g,'')||'golfer';
+      try{const{data:u,error:ue}=await S.sb.rpc('rtgs_unique_username',{p_handle:handle});if(!ue&&u)username=u}catch(e){}
+      const{data,error}=await S.sb.auth.signUp({email,password:pass,options:{data:{full_name:handle,username}}});
       if(error)throw error;
+      if(data&&data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0)throw new Error('That email already has an account. Use Sign in instead.');
       if(!data.session){msg.textContent='Account created. Check your email for the confirmation link, then come back and sign in.';msg.className='msg';btn.disabled=false;return}
     }else{
       const{error}=await S.sb.auth.signInWithPassword({email,password:pass});if(error)throw error;
