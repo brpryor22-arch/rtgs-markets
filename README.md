@@ -6,16 +6,8 @@ same project and same logins as ScratchPath.
 
 ## Hosting
 
-Live at https://rtgs-markets.brpryor22.workers.dev as a Cloudflare Worker that
-serves `index.html`. Redeploy after editing the page:
-
-```bash
-CLOUDFLARE_API_TOKEN=... ./deploy.sh
-```
-
-To move to Cloudflare Pages with auto-deploy from GitHub (the ScratchPath
-pattern): Workers & Pages -> Create -> Pages -> Connect to Git -> this repo,
-no build command, output directory `/`. Then retire the Worker.
+Cloudflare Pages, connected to this GitHub repo. Every push to `main` deploys
+to https://rtgs-markets.pages.dev within about a minute. No build step.
 
 ## Database
 
