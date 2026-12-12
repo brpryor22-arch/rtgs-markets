@@ -4,19 +4,25 @@ Play-money prediction market for the RTGS golf season, styled after Polymarket.
 One static page (`index.html`), no build step. Shared data lives in Supabase,
 same project and same logins as ScratchPath.
 
-## Hosting (Cloudflare Pages, same pattern as ScratchPath)
+## Hosting
 
-1. Cloudflare dashboard -> Workers & Pages -> Create -> Pages -> Connect to Git.
-2. Pick this repo. Framework preset: None. Build command: empty. Output directory: `/`.
-3. Deploy. Every push to `main` redeploys.
+Live at https://rtgs-markets.brpryor22.workers.dev as a Cloudflare Worker that
+serves `index.html`. Redeploy after editing the page:
 
-## Database (one time)
+```bash
+CLOUDFLARE_API_TOKEN=... ./deploy.sh
+```
 
-1. Supabase dashboard -> SQL Editor -> paste `schema.sql`.
-2. Edit the last statement: replace `YOUR_EMAIL_HERE` with the email you sign in with.
-   Sign up in the app first so the account exists.
-3. Run it. Re-running is safe.
-4. Open the site, sign in, go to Admin -> Load starter markets.
+To move to Cloudflare Pages with auto-deploy from GitHub (the ScratchPath
+pattern): Workers & Pages -> Create -> Pages -> Connect to Git -> this repo,
+no build command, output directory `/`. Then retire the Worker.
+
+## Database
+
+`schema.sql` has been applied to the ScratchPath Supabase project and the 20
+starter markets are loaded. To add another commissioner, run the last
+statement of `schema.sql` with their email in the SQL Editor. Re-running the
+whole file is safe.
 
 ## Access model
 
