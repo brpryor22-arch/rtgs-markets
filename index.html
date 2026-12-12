@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTGS Markets</title>
+<meta name="claude:search" content="A play-money prediction market for a golf group's season-long points race, styled like Polymarket. People buy Yes or No shares on markets about which team wins the season, who takes an early lead, and funny side props, with prices that move as bets come in. Dark trading-app look with market cards, a price chart, a portfolio, a leaderboard and an admin panel for adding and resolving markets. Sign in with an email and password to bet. Also called a fake sportsbook, betting board or odds board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+<style>
+:root{
+  /* Single-theme dark trading board. Navy-charcoal neutrals, one cool accent, Yes=blue / No=amber (never red/green alone). */
+  --bg:#0f1620; --surface:#171f2b; --surface-2:#1f2937; --border:#2a3646; --border-strong:#3a4a5e;
+  --text:#e9eef5; --muted:#8c9bb0; --faint:#5e6c80;
+  --accent:#4f8ef7; --accent-ink:#0b1b36;
+  --yes:#3b82f6; --yes-soft:rgba(59,130,246,.16);
+  --no:#f2a93b; --no-soft:rgba(242,169,59,.16);
+  --up:#4f8ef7; --down:#f2a93b;
+  --font-display:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --radius:12px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent);text-decoration:none}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;left:-9999px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Nav */
+.nav{position:sticky;top:0;z-index:20;background:rgba(15,22,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.nav-in{max-width:1180px;margin:0 auto;padding:0 16px;height:60px;display:flex;align-items:center;gap:18px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:18px;color:var(--text);white-space:nowrap}
+.logo .mark{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-size:15px}
+.tabs{display:flex;gap:4px;margin-left:8px}
+.tabs a{padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:600;font-size:14px}
+.tabs a.on,.tabs a:hover{color:var(--text);background:var(--surface-2)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-weight:600;font-size:13px;white-space:nowrap}
+.pill .cash{color:var(--text)}
+.pill .who{color:var(--muted);font-weight:500}
+claude-header{--claude-color:var(--text);--claude-background:var(--surface-2);--claude-radius:999px}
+.subnav{display:none;border-top:1px solid var(--border)}
+.subnav .tabs{margin:0;padding:6px 12px;overflow-x:auto}
+@media (max-width:760px){.nav .tabs{display:none}.subnav{display:block}.nav-in{gap:10px}}
+
+/* Layout */
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+.banner{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--radius);margin-bottom:18px;font-size:14px;color:var(--muted)}
+.banner strong{color:var(--text)}
+.banner .x{margin-left:auto;background:none;border:0;color:var(--muted);font-size:18px;line-height:1;padding:0 4px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-weight:600;font-size:13px}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0 12px;height:38px;min-width:220px;flex:1 1 220px;max-width:360px}
+.search input{background:none;border:0;outline:0;width:100%;color:var(--text)}
+.search input::placeholder{color:var(--faint)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.empty{padding:50px 20px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:var(--radius)}
+
+/* Card */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:12px;min-height:190px;transition:border-color .15s}
+.card:hover{border-color:var(--border-strong)}
+.card-head{display:flex;gap:12px;align-items:flex-start}
+.icon{width:42px;height:42px;border-radius:9px;flex:0 0 42px;display:grid;place-items:center;font-size:20px;background:var(--surface-2)}
+.card h3{font-size:15px;font-weight:600;font-family:var(--font-body);line-height:1.35;cursor:pointer}
+.card h3:hover{text-decoration:underline}
+.cat{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+.bigpct{margin-left:auto;text-align:center;flex:0 0 auto}
+.bigpct .v{font-family:var(--font-display);font-size:24px;font-weight:700;line-height:1}
+.bigpct .l{font-size:11px;color:var(--muted);font-weight:600}
+.yn{display:flex;gap:8px;margin-top:auto}
+.btn{border:0;border-radius:9px;padding:10px 12px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:filter .12s}
+.btn:hover{filter:brightness(1.1)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn-yes{background:var(--yes-soft);color:var(--yes);flex:1}
+.btn-no{background:var(--no-soft);color:var(--no);flex:1}
+.btn-yes.solid{background:var(--yes);color:#fff}
+.btn-no.solid{background:var(--no);color:#1a1200}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}
+.btn-danger{background:var(--no-soft);color:var(--no);border:1px solid var(--border)}
+.btn-sm{padding:6px 10px;font-size:13px;border-radius:7px}
+.outrow{display:flex;align-items:center;gap:10px;font-size:14px}
+.outrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.outrow .pc{font-weight:700;width:46px;text-align:right}
+.outrow .bar{height:5px;border-radius:3px;background:var(--surface-2);width:70px;overflow:hidden}
+.outrow .bar i{display:block;height:100%;background:var(--accent)}
+.card-foot{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;margin-top:auto}
+.card-foot .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.tag.live{color:var(--accent)}
+.tag.closed{color:var(--no)}
+.tag.resolved{color:var(--text);background:var(--border)}
+
+/* Detail */
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;font-size:14px;margin-bottom:14px}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media (max-width:900px){.detail{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.panel+.panel{margin-top:14px}
+.d-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+.d-head .icon{width:56px;height:56px;flex-basis:56px;font-size:26px}
+.d-head h1{font-size:22px;font-weight:700;line-height:1.25}
+.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}
+.hero{display:flex;align-items:baseline;gap:10px;margin:8px 0 4px}
+.hero .v{font-family:var(--font-display);font-size:40px;font-weight:700;line-height:1}
+.hero .d{font-weight:700;font-size:14px}
+.hero .d.up{color:var(--up)}.hero .d.down{color:var(--down)}
+canvas.chart{width:100%;height:220px;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.outs{display:flex;flex-direction:column;border-top:1px solid var(--border);margin-top:14px}
+.outs .o{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.outs .o.sel{background:linear-gradient(90deg,var(--surface-2),transparent)}
+.outs .nm{flex:1;min-width:0;font-weight:600}
+.outs .sub{font-size:12px;color:var(--muted);font-weight:500}
+.outs .pc{font-family:var(--font-display);font-weight:700;font-size:20px;width:70px;text-align:right}
+.outs .acts{display:flex;gap:6px}
+.rules{font-size:14px;color:var(--muted);white-space:pre-wrap}
+.rules h3,.panel h3.t{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);font-family:var(--font-body);font-weight:700;margin-bottom:8px}
+.trade{position:sticky;top:76px}
+.seg{display:flex;background:var(--surface-2);border-radius:9px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:7px;padding:8px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text)}
+.field{margin-top:14px}
+.field label{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;color:var(--text);outline:0}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.amt{display:flex;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:0 12px}
+.amt span{color:var(--muted);font-weight:700}
+.amt input{border:0!important;background:none!important;font-size:22px;font-weight:700;padding:10px 6px!important;text-align:right}
+.quick{display:flex;gap:6px;margin-top:8px}
+.quick button{flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.quick button:hover{color:var(--text)}
+.kv{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:4px 0}
+.kv b{color:var(--text);font-weight:600}
+.kv.big b{font-size:16px;color:var(--accent)}
+.msg{margin-top:10px;font-size:13px;color:var(--muted);min-height:18px}
+.msg.err{color:var(--no)}
+.pos{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--muted)}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);font-weight:700}
+td{padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+td.r,th.r{text-align:right}
+tr:last-child td{border-bottom:0}
+.tblwrap{overflow-x:auto}
+.up{color:var(--up)}.down{color:var(--down)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.stat .l{font-size:12px;color:var(--muted);font-weight:600}
+.stat .v{font-family:var(--font-display);font-size:24px;font-weight:700;margin-top:4px}
+.rank{width:28px;height:28px;border-radius:50%;background:var(--surface-2);display:inline-grid;place-items:center;font-weight:700;font-size:13px}
+.rank.r1{background:var(--text);color:var(--bg)}
+.feed .it{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);font-size:14px}
+.feed .it:last-child{border-bottom:0}
+.feed .av{width:34px;height:34px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:0 0 34px}
+.feed .t{color:var(--faint);font-size:12px;margin-left:auto;white-space:nowrap}
+.feed .side-yes{color:var(--yes);font-weight:700}.feed .side-no{color:var(--no);font-weight:700}.feed .side-sell{color:var(--muted);font-weight:700}
+
+/* Admin */
+.admin{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media (max-width:900px){.admin{grid-template-columns:1fr}}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px;flex-wrap:wrap}
+.mrow .ttl{flex:1 1 200px;min-width:0;font-weight:600}
+.mrow select{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:6px 8px;color:var(--text);max-width:200px}
+.hint{font-size:12px;color:var(--faint);margin-top:6px}
+.modal-bg{position:fixed;inset:0;background:rgba(5,9,14,.7);display:grid;place-items:center;z-index:50;padding:16px}
+.modal{background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:24px;max-width:420px;width:100%}
+.modal h2{font-size:20px;margin-bottom:6px}
+.modal p{color:var(--muted);font-size:14px;margin:0 0 10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="nav-in">
+    <a class="logo" href="#markets"><span class="mark">⛳</span><span id="brand">RTGS Markets</span></a>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="nav-right">
+      <span class="pill" id="pill"><span class="who">Loading…</span></span>
+      <claude-header></claude-header>
+    </div>
+  </div>
+  <div class="subnav"><nav class="tabs" id="tabs2"></nav></div>
+</header>
+<main class="wrap" id="app"></main>
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- utilities ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money0=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
+const cents=p=>Math.round(p*100)+'¢';
+const pct=p=>Math.round(p*100)+'%';
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
+const fmtDate=t=>t?new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2400)}
+
+/* ---------- LMSR market maker ---------- */
+function lse(q,b){const m=Math.max(...q);return m+b*Math.log(q.reduce((s,x)=>s+Math.exp((x-m)/b),0))}
+function prices(q,b){const m=Math.max(...q);const e=q.map(x=>Math.exp((x-m)/b));const s=e.reduce((a,x)=>a+x,0);return e.map(x=>x/s)}
+function sharesForCost(q,b,i,A){const m=Math.max(...q);const e=q.map(x=>Math.exp((x-m)/b));const S=e.reduce((a,x)=>a+x,0);const inner=S*Math.exp(A/b)-(S-e[i]);return m+b*Math.log(inner)-q[i]}
+function costOfShares(q,b,i,n){const q2=q.slice();q2[i]+=n;return lse(q2,b)-lse(q,b)}
+function qFromProbs(p,b){return p.map(x=>b*Math.log(Math.max(x,0.005)))}
+
+/* ---------- constants ---------- */
+const START_CASH=1000;
+/* Shared backend when hosted outside Claude (Cloudflare Pages): the same Supabase project as ScratchPath. The anon key is public by design; row security lives in the database. */
+const SUPABASE_URL='https://wppihkrosdcixauvaytv.supabase.co';
+const SUPABASE_ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndwcGloa3Jvc2RjaXhhdXZheXR2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5MTEyOTAsImV4cCI6MjA5MTQ4NzI5MH0.SxyXPKMefCBbZM7l3A9Mf_cwo2C-1HS_PCjyeaLpx7U';
+const CATS=[['team','Team Race','🏆'],['season','Season','📅'],['monthly','Monthly','🗓️'],['props','Props','🍺']];
+const catIcon=c=>(CATS.find(x=>x[0]===c)||[,, '🎯'])[2];
+const catName=c=>(CATS.find(x=>x[0]===c)||[,'Other'])[1];
+
+/* Example league used only in local (not signed-in) mode. Shared mode reads the league from the database. */
+const DEFAULT_CONFIG={seasonName:'RTGS Season',teams:[
+  {name:'The Shanks',players:['Golfer 1','Golfer 2','Golfer 3','Golfer 4']},
+  {name:'Bogey Men',players:['Golfer 5','Golfer 6','Golfer 7','Golfer 8']},
+  {name:'Fairway to Heaven',players:['Golfer 9','Golfer 10','Golfer 11','Golfer 12']},
+  {name:'Sand Trappers',players:['Golfer 13','Golfer 14','Golfer 15','Golfer 16']}]};
+
+function seedMarkets(cfg){
+  const teams=cfg.teams.map(t=>t.name);const players=cfg.teams.flatMap(t=>t.players);
+  const now=Date.now();let i=0;
+  const mk=(title,cat,outcomes,probs,rules,b)=>{b=b||250;const q=qFromProbs(probs,b);return{id:'m'+String(++i).padStart(2,'0'),title,cat,outcomes,b,q,status:'open',winner:null,createdAt:now-i*1000,closesAt:null,rules,volume:0,trades:0,history:[{t:now-i*1000,p:prices(q,b)}]}};
+  const even=n=>Array(n).fill(1/n);
+  return [
+    mk('Which team wins the '+cfg.seasonName+' team title?','team',teams,even(teams.length),'Resolves to the team with the most combined season points after the final event. Ties go to the tiebreaker in the league rules.',400),
+    mk('Which team leads after the first event?','team',teams,even(teams.length),'Resolves to the team on top of the team standings once the first event of the season is scored. Ties: the team with the single best individual finish.',300),
+    mk('Which team finishes dead last?','team',teams,even(teams.length),'Resolves to the team at the bottom of the final team standings. Someone has to.',300),
+    mk('Will the team leading after Month 1 hold on to win the title?','team',['Yes','No'],[0.35,0.65],'Yes if the team on top after the first scored event is also the team champion at season end.'),
+    mk('Will the team title be decided by fewer than 10 points?','team',['Yes','No'],[0.4,0.6],'Yes if the final gap between first and second in the team standings is under 10 points.'),
+    mk('Who wins the individual '+cfg.seasonName+' race?','season',players,even(players.length),'Resolves to the individual with the most season points after the final event.',400),
+    mk('Will anyone card a hole-in-one this season?','season',['Yes','No'],[0.08,0.92],'Yes if any member records an ace during an official RTGS event. Witness required. Drinks on the ace.'),
+    mk('Will someone break 80 at an official event?','season',['Yes','No'],[0.45,0.55],'Yes if any gross round at an RTGS event comes in at 79 or better. Scramble and alternate-shot formats do not count.'),
+    mk('Will a club be thrown (full release, both hands off) at an event?','props',['Yes','No'],[0.6,0.4],'Yes if a club leaves a player\'s hands in anger during an official event. Dropping a club in disgust does not count. Helicopter counts double but still resolves Yes.'),
+    mk('Will the first tee shot of the season opener find the fairway?','props',['Yes','No'],[0.3,0.7],'Yes if the very first tee shot struck in the first event finishes in the fairway. Fringe of the fairway counts. Rough, trees, water, parking lot: No.'),
+    mk('Will anyone lose a ball on their first tee shot of the opener?','props',['Yes','No'],[0.55,0.45],'Yes if any player in the field reloads on hole 1 of the first event.'),
+    mk('Will a scorecard dispute go to a group vote?','props',['Yes','No'],[0.5,0.5],'Yes if a disputed score, ruling or points calculation gets put to a vote in the Discord or on the course during the season.'),
+    mk('Will anyone show up late and lose a stroke?','props',['Yes','No'],[0.4,0.6],'Yes if the late penalty in the league rules gets applied to anyone this season.'),
+    mk('Will a sandbagger get accused by name in the Discord?','props',['Yes','No'],[0.75,0.25],'Yes if any member publicly accuses another member of sandbagging in the group Discord during the season. Jokes count if the accused responds.'),
+    mk('Will any team have all four players finish in the top half at one event?','props',['Yes','No'],[0.2,0.8],'Yes if every player on one team finishes in the top 50 percent of the field at a single event.'),
+    mk('Will an event get rained out or rescheduled?','props',['Yes','No'],[0.35,0.65],'Yes if any scheduled event moves dates or gets cancelled for weather or course closure.'),
+    mk('Will someone skip an event for a wedding, a baby or a "work thing"?','props',['Yes','No'],[0.7,0.3],'Yes if any member misses an official event and gives one of the three excuses. Fishing trips do not count.'),
+    mk('Will the group chat clear 100 messages on an event day?','props',['Yes','No'],[0.5,0.5],'Yes if the main Discord channel logs more than 100 messages between midnight and midnight on any event day.'),
+    mk('Will the final event format get changed after it is announced?','monthly',['Yes','No'],[0.3,0.7],'Yes if the commissioner changes the format of the last event after announcing it. Weather-forced changes count.'),
+    mk('Who wins Event 1?','monthly',players,even(players.length),'Resolves to the individual points winner of the first event of the season.',300)
+  ];
+}
+
+/* ---------- state ---------- */
+const S={mode:'loading',db:null,sb:null,session:null,user:null,me:null,isAdmin:false,canWrite:true,config:null,markets:{},players:{},positions:{},trades:[],loaded:false,sel:{},dismissed:false};
+const LS='rtgs-markets-local-v1';
+
+/* ---------- backend: db or local ---------- */
+const local={
+  load(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){Object.assign(S,{config:j.config,markets:j.markets||{},players:j.players||{},positions:j.positions||{},trades:j.trades||[]})}}catch(e){}
+    if(!S.config){S.config=DEFAULT_CONFIG;seedMarkets(S.config).forEach(m=>S.markets[m.id]=m)}},
+  save(){try{localStorage.setItem(LS,JSON.stringify({config:S.config,markets:S.markets,players:S.players,positions:S.positions,trades:S.trades.slice(0,200)}))}catch(e){}}
+};
+function splitPath(p){const parts=p.split('/');return{col:parts[0],id:parts[1]}}
+function applyLocal(path,data,mode){const{col,id}=splitPath(path);
+  if(col==='config'){S.config=mode==='del'?null:{...(mode==='update'?S.config:{}),...data};return}
+  const bag=col==='trades'?null:S[col];
+  if(col==='trades'){if(mode==='del')S.trades=S.trades.filter(t=>t.id!==id);else S.trades=[data,...S.trades.filter(t=>t.id!==id)];return}
+  if(mode==='del')delete bag[id];else bag[id]={...(mode==='update'?(bag[id]||{}):{}),...data};
+}
+function sbErr(e){const m=(e&&e.message)||'Request failed';if(/row-level security|permission denied|JWT/i.test(m))return'Sign in to do that.';return m}
+const api={
+  async get(path){if(S.db){const s=await S.db.doc(path).get();return s.exists?s.data():null}
+    if(S.sb){const{col,id}=splitPath(path);const{data,error}=await S.sb.from('rtgs_docs').select('data').eq('col',col).eq('id',id).maybeSingle();if(error)throw new Error(sbErr(error));return data?data.data:null}
+    const{col,id}=splitPath(path);if(col==='config')return S.config;if(col==='trades')return S.trades.find(t=>t.id===id)||null;return S[col][id]||null},
+  async set(path,data){if(S.db){await S.db.doc(path).set(data)}else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.from('rtgs_docs').upsert({col,id,data,updated_at:new Date().toISOString()});if(error)throw new Error(sbErr(error))}
+    applyLocal(path,data,'set');if(S.mode==='local')local.save();render()},
+  async update(path,patch){if(S.db){await S.db.doc(path).update(patch)}else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.rpc('rtgs_merge',{p_col:col,p_id:id,p_patch:patch});if(error)throw new Error(sbErr(error))}
+    applyLocal(path,patch,'update');if(S.mode==='local')local.save();render()},
+  async del(path){if(S.db){await S.db.doc(path).delete()}else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.from('rtgs_docs').delete().eq('col',col).eq('id',id);if(error)throw new Error(sbErr(error))}
+    applyLocal(path,null,'del');if(S.mode==='local')local.save();render()}
+};
+
+/* ---------- derived ---------- */
+const mktList=()=>Object.values(S.markets).sort((a,b)=>(a.status==='resolved')-(b.status==='resolved')||b.createdAt-a.createdAt);
+const mPrices=m=>prices(m.q,m.b);
+const isBinary=m=>m.outcomes.length===2&&m.outcomes[0]==='Yes'&&m.outcomes[1]==='No';
+const tradable=m=>m.status==='open'&&!(m.closesAt&&m.closesAt<Date.now());
+const posId=(u,mid)=>u+'__'+mid;
+function myPlayer(){return S.me?S.players[S.me]:null}
+function netWorth(pid){const p=S.players[pid];if(!p)return 0;let v=p.cash;for(const ps of Object.values(S.positions)){if(ps.uid!==pid||ps.settled)continue;const m=S.markets[ps.marketId];if(!m)continue;const pr=mPrices(m);for(const[i,n]of Object.entries(ps.shares||{}))v+=n*(m.status==='resolved'?(m.winner==i?1:0):pr[i])}return v}
+function handleOf(pid){const p=S.players[pid];return p&&p.handle?p.handle:'Golfer-'+String(pid).slice(-4)}
+
+/* ---------- routing / render ---------- */
+const TABS=[['markets','Markets'],['portfolio','Portfolio'],['leaderboard','Leaderboard'],['activity','Activity']];
+function route(){const h=location.hash.replace('#','');if(h.startsWith('m-'))return{v:'market',id:h.slice(2)};if(h==='admin'&&S.isAdmin)return{v:'admin'};return{v:TABS.some(t=>t[0]===h)?h:'markets'}}
+window.addEventListener('hashchange',()=>{S.sel={};render()});
+function render(){
+  const r=route();
+  const tabs=TABS.concat(S.isAdmin?[['admin','Admin']]:[]).map(([k,l])=>`<a href="#${k}" class="${r.v===k?'on':''}">${l}</a>`).join('');
+  $('#tabs').innerHTML=tabs;$('#tabs2').innerHTML=tabs;
+  $('#brand').textContent=(S.config&&S.config.seasonName?S.config.seasonName.replace(/season/i,'').trim()||'RTGS':'RTGS')+' Markets';
+  const me=myPlayer();
+  const signout=S.mode==='supabase'&&S.session?` <button class="x" style="background:none;border:0;color:var(--muted);font-size:12px;font-weight:600;padding:0 0 0 4px" onclick="signOut()" title="Sign out">Sign out</button>`:'';
+  $('#pill').innerHTML=S.mode==='loading'?'<span class="who">Loading…</span>':me?`<span class="cash num">${money(me.cash)}</span><span class="who">${esc(me.handle||handleOf(S.me))}</span>${signout}`:
+    S.mode==='supabase'&&!S.session?`<button class="btn btn-primary btn-sm" onclick="S.modal={type:'auth',tab:'in'};renderModal()">Sign in</button>`:`<span class="who">${S.mode==='db'||S.mode==='supabase'?(S.canWrite?'Pick a handle':'Read only'):'Not signed in'}</span>${signout}`;
+  const app=$('#app');
+  let html=bannerHtml();
+  if(r.v==='markets')html+=viewMarkets();else if(r.v==='market')html+=viewMarket(r.id);else if(r.v==='portfolio')html+=viewPortfolio();else if(r.v==='leaderboard')html+=viewLeaderboard();else if(r.v==='activity')html+=viewActivity();else if(r.v==='admin')html+=viewAdmin();
+  app.innerHTML=html;
+  if(r.v==='market')drawChart(r.id);
+  renderModal();
+}
+function bannerHtml(){
+  if(S.dismissed)return'';
+  if(S.mode==='local')return`<div class="banner"><span>🔒</span><div><strong>Local practice mode.</strong> You are not signed in to Claude, so bets stay in this browser and nobody else sees them. Sign in and ask the commissioner for Contributor access to join the shared book.</div><button class="x" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
+  if(S.mode==='supabase'&&!S.session)return`<div class="banner"><span>👀</span><div><strong>Browsing as a guest.</strong> You can see every line, but you need an account to bet. <a href="#" onclick="event.preventDefault();S.modal={type:'auth',tab:'in'};renderModal()">Sign in</a> with your ScratchPath login or create one. Everyone starts with ${money0(START_CASH)} in play money.</div><button class="x" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
+  if(S.mode==='db'&&!S.canWrite)return`<div class="banner"><span>👀</span><div><strong>Read only.</strong> You can see the board, but placing bets needs Contributor access. Ask the commissioner to share the page with you as a Contributor.</div><button class="x" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
+  return'';
+}
+
+/* ---------- markets list ---------- */
+function viewMarkets(){
+  const cat=S.sel.cat||'all',qq=(S.sel.q||'').toLowerCase();
+  let list=mktList().filter(m=>(cat==='all'||m.cat===cat)&&(!qq||m.title.toLowerCase().includes(qq)||m.outcomes.some(o=>o.toLowerCase().includes(qq))));
+  const vol=Object.values(S.markets).reduce((s,m)=>s+(m.volume||0),0);
+  const chips=[['all','All'],...CATS.map(c=>[c[0],c[1]])].map(([k,l])=>`<button class="chip ${cat===k?'on':''}" onclick="S.sel.cat='${k}';render()">${l}</button>`).join('');
+  return`<div class="toolbar"><div class="chips">${chips}</div>
+    <label class="search"><span>🔍</span><input id="q" placeholder="Search markets" value="${esc(S.sel.q||'')}" oninput="S.sel.q=this.value;renderGridOnly()"></label></div>
+    <div class="meta" style="margin:-6px 0 14px"><span>${Object.keys(S.markets).length} markets</span><span>·</span><span>${money0(vol)} volume</span><span>·</span><span>${Object.keys(S.players).length} bettors</span></div>
+    <div class="grid" id="grid">${gridHtml(list)}</div>`;
+}
+function renderGridOnly(){const cat=S.sel.cat||'all',qq=(S.sel.q||'').toLowerCase();const list=mktList().filter(m=>(cat==='all'||m.cat===cat)&&(!qq||m.title.toLowerCase().includes(qq)||m.outcomes.some(o=>o.toLowerCase().includes(qq))));$('#grid').innerHTML=gridHtml(list)}
+function gridHtml(list){if(!list.length)return`<div class="empty" style="grid-column:1/-1">No markets match. The commissioner can add some from the Admin tab.</div>`;return list.map(cardHtml).join('')}
+function statusTag(m){if(m.status==='resolved')return`<span class="tag resolved">Resolved: ${esc(m.outcomes[m.winner])}</span>`;if(!tradable(m))return`<span class="tag closed">Closed</span>`;return`<span class="tag live">Live</span>`}
+function cardHtml(m){
+  const p=mPrices(m);const go=`location.hash='m-${m.id}'`;
+  let body;
+  if(isBinary(m)){
+    body=`<div class="card-head"><div class="icon">${catIcon(m.cat)}</div><div style="min-width:0"><div class="cat">${catName(m.cat)}</div><h3 onclick="${go}">${esc(m.title)}</h3></div><div class="bigpct"><div class="v num">${pct(p[0])}</div><div class="l">chance</div></div></div>
+      <div class="yn"><button class="btn btn-yes" ${tradable(m)?'':'disabled'} onclick="openTrade('${m.id}',0)">Buy Yes <span class="num">${cents(p[0])}</span></button><button class="btn btn-no" ${tradable(m)?'':'disabled'} onclick="openTrade('${m.id}',1)">Buy No <span class="num">${cents(p[1])}</span></button></div>`;
+  }else{
+    const order=p.map((x,i)=>i).sort((a,b)=>p[b]-p[a]).slice(0,3);
+    body=`<div class="card-head"><div class="icon">${catIcon(m.cat)}</div><div style="min-width:0"><div class="cat">${catName(m.cat)}</div><h3 onclick="${go}">${esc(m.title)}</h3></div></div>
+      <div style="display:flex;flex-direction:column;gap:7px">${order.map(i=>`<div class="outrow"><span class="nm">${esc(m.outcomes[i])}</span><span class="bar"><i style="width:${Math.max(2,p[i]*100)}%"></i></span><span class="pc num">${pct(p[i])}</span><button class="btn btn-yes btn-sm" ${tradable(m)?'':'disabled'} onclick="openTrade('${m.id}',${i})">Buy</button></div>`).join('')}
+      ${m.outcomes.length>3?`<div class="hint" style="cursor:pointer" onclick="${go}">+${m.outcomes.length-3} more outcomes</div>`:''}</div>`;
+  }
+  return`<div class="card">${body}<div class="card-foot"><span class="num">${money0(m.volume||0)} vol</span>${m.closesAt?`<span>· closes ${fmtDate(m.closesAt)}</span>`:''}<span class="r">${statusTag(m)}</span></div></div>`;
+}
+function openTrade(id,i){S.sel={out:i,side:'buy'};location.hash='m-'+id;if(route().v==='market')render()}
+
+/* ---------- market detail ---------- */
+function viewMarket(id){
+  const m=S.markets[id];if(!m)return`<a class="back" href="#markets">← Markets</a><div class="empty">That market does not exist (or was deleted).</div>`;
+  const p=mPrices(m);const bin=isBinary(m);
+  if(S.sel.out==null)S.sel.out=bin?0:p.indexOf(Math.max(...p));if(!S.sel.side)S.sel.side='buy';
+  const h=m.history||[];const first=h.length?h[0].p[bin?0:S.sel.out]:p[0];const cur=bin?p[0]:p[S.sel.out];const d=cur-first;
+  const myPos=S.me?S.positions[posId(S.me,m.id)]:null;
+  const mTrades=S.trades.filter(t=>t.marketId===m.id).slice(0,12);
+  const outs=m.outcomes.map((o,i)=>{const n=myPos&&myPos.shares&&myPos.shares[i]||0;return`<div class="o ${S.sel.out===i?'sel':''}"><div class="nm">${esc(o)}${n>0.005?`<div class="sub">You hold ${n.toFixed(1)} shares</div>`:''}</div><div class="pc num">${pct(p[i])}</div><div class="acts">${bin?'':`<button class="btn btn-yes btn-sm ${S.sel.out===i&&S.sel.side==='buy'?'solid':''}" ${tradable(m)?'':'disabled'} onclick="S.sel.out=${i};S.sel.side='buy';render()">Buy ${cents(p[i])}</button>`}${n>0.005?`<button class="btn btn-ghost btn-sm" ${tradable(m)?'':'disabled'} onclick="S.sel.out=${i};S.sel.side='sell';render()">Sell</button>`:''}</div></div>`}).join('');
+  return`<a class="back" href="#markets">← Markets</a>
+  <div class="detail">
+    <div>
+      <div class="panel">
+        <div class="d-head"><div class="icon">${catIcon(m.cat)}</div><div><div class="cat">${catName(m.cat)}</div><h1>${esc(m.title)}</h1>
+          <div class="meta"><span class="num">${money0(m.volume||0)} volume</span><span>·</span><span>${m.trades||0} ${m.trades===1?'trade':'trades'}</span>${m.closesAt?`<span>·</span><span>Closes ${fmtDate(m.closesAt)}</span>`:''}<span>·</span>${statusTag(m)}</div></div></div>
+        <div class="hero"><span class="v num">${pct(cur)}</span><span style="color:var(--muted);font-weight:600">${bin?'Yes':esc(m.outcomes[S.sel.out])}</span><span class="d num ${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(Math.round(d*100))} pts since open</span></div>
+        <canvas class="chart" id="chart" width="800" height="220" aria-label="Price history"></canvas>
+        <div class="legend" id="legend"></div>
+        <div class="outs">${outs}</div>
+      </div>
+      <div class="panel rules"><h3>Rules</h3>${esc(m.rules||'No rules written yet. Commissioner decides.')}</div>
+      <div class="panel feed"><h3 class="t">Recent trades</h3>${mTrades.length?mTrades.map(tradeHtml).join(''):'<div class="hint">No trades yet. Be the first to put fake money where your mouth is.</div>'}</div>
+    </div>
+    <div>${tradePanel(m,p,myPos)}</div>
+  </div>`;
+}
+function tradePanel(m,p,myPos){
+  const i=S.sel.out,side=S.sel.side,bin=isBinary(m);const me=myPlayer();
+  if(!tradable(m)){return`<div class="panel trade"><h3 class="t">${m.status==='resolved'?'Resolved':'Trading closed'}</h3><div class="hint">${m.status==='resolved'?`Winning outcome: <b style="color:var(--text)">${esc(m.outcomes[m.winner])}</b>. Winning shares paid $1.00 each.`:'This market is closed. Waiting on the commissioner to resolve it.'}</div>${myPosHtml(m,p,myPos)}</div>`}
+  if(!me)return`<div class="panel trade"><h3 class="t">Trade</h3><div class="hint">${S.mode==='supabase'&&!S.session?'Sign in to bet.':S.canWrite?'Pick a handle to start betting.':'Read-only access. Ask the commissioner for Contributor access to trade.'}</div>${S.mode==='supabase'&&!S.session?`<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="S.modal={type:'auth',tab:'in'};renderModal()">Sign in</button>`:''}</div>`;
+  const held=myPos&&myPos.shares&&myPos.shares[i]||0;
+  const amt=Math.max(0,parseFloat(S.sel.amt)||0);
+  let summary='';
+  if(side==='buy'){const A=Math.min(amt,me.cash);const n=A>0?sharesForCost(m.q,m.b,i,A):0;const avg=n>0?A/n:p[i];
+    summary=`<div class="kv"><span>Avg price</span><b class="num">${cents(avg)}</b></div><div class="kv"><span>Shares</span><b class="num">${n.toFixed(2)}</b></div><div class="kv big"><span>Payout if ${bin?(i===0?'Yes':'No'):'it hits'}</span><b class="num">${money(n)} <span style="font-size:12px;color:var(--muted);font-weight:500">(${n>0?'+'+Math.round((n/A-1)*100)+'%':'—'})</span></b></div>`;
+  }else{const n=Math.min(amt,held);const proceeds=n>0?-costOfShares(m.q,m.b,i,-n):0;
+    summary=`<div class="kv"><span>Avg price</span><b class="num">${cents(n>0?proceeds/n:p[i])}</b></div><div class="kv big"><span>You receive</span><b class="num">${money(proceeds)}</b></div>`}
+  return`<div class="panel trade">
+    <div class="seg"><button class="${side==='buy'?'on':''}" onclick="S.sel.side='buy';S.sel.amt='';render()">Buy</button><button class="${side==='sell'?'on':''}" ${held>0.005?'':'disabled'} onclick="S.sel.side='sell';S.sel.amt='';render()">Sell</button></div>
+    ${bin?`<div class="yn" style="margin-top:14px"><button class="btn btn-yes ${i===0?'solid':''}" onclick="S.sel.out=0;render()">Yes <span class="num">${cents(p[0])}</span></button><button class="btn btn-no ${i===1?'solid':''}" onclick="S.sel.out=1;render()">No <span class="num">${cents(p[1])}</span></button></div>`
+      :`<div class="field"><label>Outcome</label><select onchange="S.sel.out=+this.value;render()">${m.outcomes.map((o,k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(o)} · ${cents(p[k])}</option>`).join('')}</select></div>`}
+    <div class="field"><label>${side==='buy'?'Amount':'Shares to sell'} <span style="float:right">${side==='buy'?'Cash '+money(me.cash):'Held '+held.toFixed(2)}</span></label>
+      <div class="amt">${side==='buy'?'<span>$</span>':''}<input id="amt" type="number" min="0" step="1" placeholder="0" value="${esc(S.sel.amt||'')}" oninput="S.sel.amt=this.value;updateSummary()"></div>
+      <div class="quick">${side==='buy'?['10','25','50','100'].map(v=>`<button onclick="bump(${v})">+$${v}</button>`).join('')+`<button onclick="setAmt(${me.cash.toFixed(2)})">Max</button>`:['25','50','75','100'].map(v=>`<button onclick="setAmt(${(held*v/100).toFixed(2)})">${v}%</button>`).join('')}</div></div>
+    <div id="summary" style="margin-top:12px">${summary}</div>
+    <button class="btn ${side==='buy'?(bin&&i===1?'btn-no solid':'btn-yes solid'):'btn-ghost'}" style="width:100%;margin-top:12px;padding:13px" onclick="submitTrade('${m.id}')">${side==='buy'?`Buy ${bin?(i===0?'Yes':'No'):esc(m.outcomes[i])}`:'Sell shares'}</button>
+    <div class="msg" id="msg"></div>
+    ${myPosHtml(m,p,myPos)}
+  </div>`;
+}
+function myPosHtml(m,p,myPos){if(!myPos||!myPos.shares)return'';const rows=Object.entries(myPos.shares).filter(([,n])=>n>0.005);if(!rows.length)return'';
+  return`<div class="pos"><b style="color:var(--text)">Your position</b>${rows.map(([i,n])=>{const v=m.status==='resolved'?(m.winner==i?n:0):n*p[i];const cost=(myPos.cost&&myPos.cost[i])||0;return`<div class="kv"><span>${esc(m.outcomes[i])} · ${n.toFixed(1)} sh</span><b class="num">${money(v)} <span class="${v-cost>=0?'up':'down'}">${v-cost>=0?'+':''}${money(v-cost)}</span></b></div>`}).join('')}</div>`}
+function bump(v){const cur=parseFloat(S.sel.amt)||0;setAmt(cur+v)}
+function setAmt(v){S.sel.amt=String(Math.round(v*100)/100);const el=$('#amt');if(el)el.value=S.sel.amt;updateSummary()}
+function updateSummary(){const r=route();const m=S.markets[r.id];if(!m)return;const p=mPrices(m);const el=$('#summary');if(!el)return;
+  // re-render only the summary block by rebuilding the trade panel's summary portion
+  const tmp=document.createElement('div');tmp.innerHTML=tradePanel(m,p,S.me?S.positions[posId(S.me,m.id)]:null);const ns=tmp.querySelector('#summary');if(ns)el.innerHTML=ns.innerHTML}
+
+async function submitTrade(mid){
+  const msg=$('#msg');const me=myPlayer();if(!me){return}
+  const i=S.sel.out,side=S.sel.side;let amt=Math.round((parseFloat(S.sel.amt)||0)*100)/100;
+  if(amt<=0){msg.textContent='Enter an amount.';msg.className='msg err';return}
+  msg.textContent='Placing…';msg.className='msg';
+  try{
+    const m=await api.get('markets/'+mid);if(!m||!tradable(m))throw new Error('Market is not open for trading.');
+    const pos=(await api.get('positions/'+posId(S.me,mid)))||{uid:S.me,marketId:mid,shares:{},cost:{}};
+    const pl=await api.get('players/'+S.me);if(!pl)throw new Error('Player not found.');
+    const q=m.q.slice();let n,cash,price;
+    if(side==='buy'){if(amt>pl.cash+1e-9)throw new Error('Not enough cash. You have '+money(pl.cash)+'.');n=sharesForCost(q,m.b,i,amt);price=amt/n;q[i]+=n;cash=-amt;
+      pos.shares[i]=(pos.shares[i]||0)+n;pos.cost[i]=(pos.cost[i]||0)+amt;}
+    else{const held=pos.shares[i]||0;if(amt>held+1e-6)throw new Error('You only hold '+held.toFixed(2)+' shares.');n=amt;const proceeds=Math.round(-costOfShares(q,m.b,i,-n)*100)/100;price=proceeds/n;q[i]-=n;cash=proceeds;
+      const frac=n/held;pos.cost[i]=(pos.cost[i]||0)*(1-frac);pos.shares[i]=held-n;if(pos.shares[i]<0.005){pos.shares[i]=0;pos.cost[i]=0}amt=proceeds;}
+    const newP=prices(q,m.b);const hist=(m.history||[]).slice(-299);hist.push({t:Date.now(),p:newP});
+    await api.update('markets/'+mid,{q,history:hist,volume:Math.round(((m.volume||0)+Math.abs(amt))*100)/100,trades:(m.trades||0)+1});
+    await api.set('positions/'+posId(S.me,mid),pos);
+    await api.update('players/'+S.me,{cash:Math.round((pl.cash+cash)*100)/100});
+    const t={id:uid(),t:Date.now(),uid:S.me,handle:pl.handle||'',marketId:mid,title:m.title,outcome:m.outcomes[i],outIdx:i,side,shares:Math.round(n*100)/100,amount:Math.abs(amt),price:Math.round(price*100)/100};
+    await api.set('trades/'+t.id,t);
+    S.sel.amt='';toast(side==='buy'?`Bought ${n.toFixed(1)} ${m.outcomes[i]} shares at ${cents(price)}`:`Sold ${n.toFixed(1)} shares for ${money(amt)}`);render();
+  }catch(e){const el=$('#msg');if(el){el.textContent=e.message||'Trade failed.';el.className='msg err'}}
+}
+
+/* ---------- chart (single-hue ramp, labels on every line) ---------- */
+function drawChart(id){
+  const m=S.markets[id];const c=$('#chart');if(!m||!c)return;
+  const dpr=window.devicePixelRatio||1;const W=c.clientWidth||800,H=220;c.width=W*dpr;c.height=H*dpr;const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
+  const h=(m.history||[]).slice();if(h.length===1)h.push({t:Date.now(),p:h[0].p});if(h.length<2){h.push({t:Date.now()-1,p:mPrices(m)},{t:Date.now(),p:mPrices(m)})}
+  const bin=isBinary(m);const p=mPrices(m);
+  const series=bin?[0]:p.map((x,i)=>i).sort((a,b)=>p[b]-p[a]).slice(0,4);
+  const ramp=['#4f8ef7','#8db6fa','#c5d9fc','#2f5fb3'];
+  const padL=8,padR=44,padT=10,padB=22;const t0=h[0].t,t1=h[h.length-1].t||t0+1;
+  const X=t=>padL+(t-t0)/Math.max(1,t1-t0)*(W-padL-padR);const Y=v=>padT+(1-v)*(H-padT-padB);
+  ctx.clearRect(0,0,W,H);ctx.strokeStyle='rgba(140,155,176,.18)';ctx.lineWidth=1;ctx.font='11px Figtree, sans-serif';ctx.fillStyle='#5e6c80';ctx.textAlign='right';
+  [0,.25,.5,.75,1].forEach(v=>{ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(W-padR,Y(v));ctx.stroke();ctx.fillText(Math.round(v*100)+'%',W-6,Y(v)+4)});
+  ctx.textAlign='left';ctx.fillText(fmtDate(t0),padL,H-6);ctx.textAlign='center';ctx.fillText('now',W-padR,H-6);
+  series.forEach((si,k)=>{const col=ramp[k%ramp.length];ctx.strokeStyle=col;ctx.lineWidth=k===0?2.5:1.75;ctx.beginPath();
+    h.forEach((pt,j)=>{const x=X(pt.t),y=Y(pt.p[si]??0);j?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+    if(k===0){const g=ctx.createLinearGradient(0,padT,0,H-padB);g.addColorStop(0,'rgba(79,142,247,.25)');g.addColorStop(1,'rgba(79,142,247,0)');ctx.lineTo(X(t1),Y(0));ctx.lineTo(X(t0),Y(0));ctx.closePath();ctx.fillStyle=g;ctx.fill()}
+    const last=h[h.length-1];ctx.fillStyle=col;ctx.beginPath();ctx.arc(X(last.t),Y(last.p[si]??0),3.5,0,Math.PI*2);ctx.fill();});
+  $('#legend').innerHTML=series.map((si,k)=>`<span><i style="background:${ramp[k%ramp.length]}"></i>${esc(m.outcomes[si])} <b class="num">${pct(p[si])}</b></span>`).join('');
+}
+
+/* ---------- portfolio ---------- */
+function viewPortfolio(){
+  const me=myPlayer();if(!me)return`<div class="empty">${S.mode==='supabase'&&!S.session?'Sign in to get your $1,000 bankroll.':S.canWrite?'Pick a handle to get your $1,000 bankroll.':'Read-only access. No portfolio.'}</div>`;
+  const nw=netWorth(S.me);const rows=[];
+  for(const ps of Object.values(S.positions)){if(ps.uid!==S.me)continue;const m=S.markets[ps.marketId];if(!m)continue;const pr=mPrices(m);
+    for(const[i,n]of Object.entries(ps.shares||{})){if(n<0.005)continue;const cost=(ps.cost&&ps.cost[i])||0;const resolved=m.status==='resolved';const val=resolved?(m.winner==i?n:0):n*pr[i];rows.push({m,i:+i,n,cost,val,resolved,settled:ps.settled})}}
+  rows.sort((a,b)=>(a.settled?1:0)-(b.settled?1:0)||b.val-a.val);
+  const open=rows.filter(r=>!r.settled).reduce((s,r)=>s+r.val,0);
+  return`<div class="stats"><div class="stat"><div class="l">Portfolio</div><div class="v num">${money(nw)}</div></div><div class="stat"><div class="l">Cash</div><div class="v num">${money(me.cash)}</div></div><div class="stat"><div class="l">In positions</div><div class="v num">${money(open)}</div></div><div class="stat"><div class="l">Season P&amp;L</div><div class="v num ${nw-START_CASH>=0?'up':'down'}">${nw-START_CASH>=0?'+':''}${money(nw-START_CASH)}</div></div></div>
+  <div class="panel tblwrap"><h3 class="t">Positions</h3>${rows.length?`<table><thead><tr><th>Market</th><th>Outcome</th><th class="r">Shares</th><th class="r">Avg</th><th class="r">Now</th><th class="r">Value</th><th class="r">P&amp;L</th><th></th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><a href="#m-${r.m.id}" style="color:var(--text);font-weight:600">${esc(r.m.title)}</a>${r.settled?' <span class="tag resolved">settled</span>':''}</td><td>${esc(r.m.outcomes[r.i])}</td><td class="r num">${r.n.toFixed(1)}</td><td class="r num">${cents(r.n?r.cost/r.n:0)}</td><td class="r num">${r.resolved?(r.m.winner==r.i?'$1.00':'$0.00'):cents(mPrices(r.m)[r.i])}</td><td class="r num">${money(r.val)}</td><td class="r num ${r.val-r.cost>=0?'up':'down'}">${r.val-r.cost>=0?'+':''}${money(r.val-r.cost)}</td><td class="r">${tradable(r.m)?`<button class="btn btn-ghost btn-sm" onclick="S.sel={out:${r.i},side:'sell'};location.hash='m-${r.m.id}'">Sell</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<div class="hint">No positions yet. Go find a market you have a strong, unjustified opinion about.</div>'}</div>`;
+}
+
+/* ---------- leaderboard ---------- */
+function viewLeaderboard(){
+  const rows=Object.keys(S.players).map(pid=>{const nw=netWorth(pid);return{pid,nw,cash:S.players[pid].cash,pos:nw-S.players[pid].cash}}).sort((a,b)=>b.nw-a.nw);
+  return`<div class="panel tblwrap"><h3 class="t">Leaderboard · everyone starts with ${money0(START_CASH)}</h3>${rows.length?`<table><thead><tr><th>#</th><th>Bettor</th><th class="r">Portfolio</th><th class="r">Cash</th><th class="r">In positions</th><th class="r">P&amp;L</th></tr></thead><tbody>
+    ${rows.map((r,k)=>`<tr><td><span class="rank ${k===0?'r1':''}">${k+1}</span></td><td style="font-weight:600">${esc(handleOf(r.pid))}${r.pid===S.me?' <span class="tag">you</span>':''}</td><td class="r num">${money(r.nw)}</td><td class="r num">${money(r.cash)}</td><td class="r num">${money(r.pos)}</td><td class="r num ${r.nw-START_CASH>=0?'up':'down'}">${r.nw-START_CASH>=0?'+':''}${money(r.nw-START_CASH)}</td></tr>`).join('')}</tbody></table>`:'<div class="hint">Nobody has joined yet.</div>'}</div>`;
+}
+
+/* ---------- activity ---------- */
+function tradeHtml(t){const h=t.handle||handleOf(t.uid);const side=t.side==='sell'?'side-sell':(t.outIdx===1&&t.outcome==='No'?'side-no':'side-yes');
+  return`<div class="it"><div class="av">${esc(h.slice(0,2).toUpperCase())}</div><div><b>${esc(h)}</b> <span class="${side}">${t.side==='sell'?'sold':'bought'}</span> <span class="num">${t.shares}</span> <b>${esc(t.outcome)}</b> at <span class="num">${cents(t.price)}</span> <span style="color:var(--muted)">(${money(t.amount)})</span><div class="hint"><a href="#m-${t.marketId}">${esc(t.title)}</a></div></div><span class="t">${ago(t.t)}</span></div>`}
+function viewActivity(){const list=S.trades.slice(0,60);return`<div class="panel feed"><h3 class="t">Activity</h3>${list.length?list.map(tradeHtml).join(''):'<div class="hint">No trades yet.</div>'}</div>`}
+
+/* ---------- admin ---------- */
+function viewAdmin(){
+  const cfg=S.config||DEFAULT_CONFIG;
+  const teamsTxt=cfg.teams.map(t=>t.name+': '+t.players.join(', ')).join('\n');
+  const ms=mktList();
+  return`<div class="admin">
+    <div>
+      <div class="panel"><h3 class="t">League</h3>
+        <div class="field"><label>Season name</label><input id="a-season" value="${esc(cfg.seasonName||'')}"></div>
+        <div class="field"><label>Teams (one per line: Team name: Player, Player, Player, Player)</label><textarea id="a-teams" rows="6">${esc(teamsTxt)}</textarea><div class="hint">Changing names here updates the team and player lists offered when you create a new market. Existing markets keep their outcome names; edit those below.</div></div>
+        <div class="row" style="margin-top:12px"><button class="btn btn-primary" onclick="saveLeague()">Save league</button></div></div>
+      <div class="panel"><h3 class="t">New market</h3>
+        <div class="field"><label>Question</label><input id="n-title" placeholder="Will anyone four-putt at the Month 3 event?"></div>
+        <div class="row" style="margin-top:12px"><div class="field" style="margin:0;flex:1"><label>Category</label><select id="n-cat">${CATS.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}</select></div>
+          <div class="field" style="margin:0;flex:1"><label>Outcomes</label><select id="n-type" onchange="toggleOuts()"><option value="yn">Yes / No</option><option value="teams">All teams</option><option value="players">All players</option><option value="custom">Custom list</option></select></div></div>
+        <div class="field" id="n-outs-wrap" style="display:none"><label>Outcomes (one per line)</label><textarea id="n-outs" rows="4"></textarea></div>
+        <div class="row" style="margin-top:12px"><div class="field" style="margin:0;flex:1"><label>Starting Yes chance (Yes/No only)</label><input id="n-prob" type="number" min="1" max="99" value="50"></div>
+          <div class="field" style="margin:0;flex:1"><label>Liquidity</label><select id="n-b"><option value="150">Thin (prices move fast)</option><option value="250" selected>Normal</option><option value="400">Deep (prices move slow)</option></select></div></div>
+        <div class="field"><label>Closes (optional)</label><input id="n-close" type="date"></div>
+        <div class="field"><label>Rules</label><textarea id="n-rules" rows="3" placeholder="How this resolves. Who decides. What counts."></textarea></div>
+        <div class="row" style="margin-top:12px"><button class="btn btn-primary" onclick="createMarket()">Create market</button><span class="msg" id="n-msg"></span></div></div>
+    </div>
+    <div>
+      <div class="panel"><h3 class="t">Manage markets</h3>
+        ${ms.map(m=>`<div class="mrow"><span class="ttl">${esc(m.title)} ${statusTag(m)}</span>
+          ${m.status==='resolved'?`<button class="btn btn-ghost btn-sm" onclick="delMarket('${m.id}')">Delete</button>`:
+          `<select id="w-${m.id}"><option value="">Resolve as…</option>${m.outcomes.map((o,i)=>`<option value="${i}">${esc(o)}</option>`).join('')}</select>
+           <button class="btn btn-primary btn-sm" onclick="resolveMarket('${m.id}')">Resolve</button>
+           <button class="btn btn-ghost btn-sm" onclick="toggleClose('${m.id}')">${m.status==='open'?'Close':'Reopen'}</button>
+           <button class="btn btn-ghost btn-sm" onclick="editMarket('${m.id}')">Edit</button>
+           <button class="btn btn-danger btn-sm" onclick="cancelMarket('${m.id}')">Cancel &amp; refund</button>`}</div>`).join('')||'<div class="hint">No markets yet.</div>'}</div>
+      <div class="panel"><h3 class="t">Bettors</h3>${Object.keys(S.players).length?`<table><tbody>${Object.entries(S.players).map(([pid,p])=>`<tr><td style="font-weight:600">${esc(handleOf(pid))}</td><td class="r num">${money(p.cash)} cash</td><td class="r"><button class="btn btn-ghost btn-sm" onclick="grantCash('${pid}')">+$500</button></td></tr>`).join('')}</tbody></table>`:'<div class="hint">Nobody has joined yet.</div>'}</div>
+      ${Object.keys(S.markets).length?'':`<div class="panel"><h3 class="t">Starter markets</h3><div class="hint">The board is empty. Load the 20 starter markets built from the team list above.</div><div class="row" style="margin-top:10px"><button class="btn btn-primary" onclick="seedNow()">Load starter markets</button></div></div>`}
+      <div class="panel"><h3 class="t">Danger zone</h3><div class="hint">Reset wipes every market, position, trade and bankroll, then reloads the starter markets built from the current team list.</div><div class="row" style="margin-top:10px"><button class="btn btn-danger" onclick="confirmReset()">Reset season</button></div></div>
+    </div></div>`;
+}
+function toggleOuts(){$('#n-outs-wrap').style.display=$('#n-type').value==='custom'?'block':'none'}
+function parseTeams(txt){return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const[name,rest='']=l.split(':');return{name:name.trim(),players:rest.split(',').map(s=>s.trim()).filter(Boolean)}}).filter(t=>t.name)}
+async function saveLeague(){const teams=parseTeams($('#a-teams').value);if(!teams.length){toast('Need at least one team.');return}
+  await api.set('config/league',{seasonName:$('#a-season').value.trim()||'RTGS Season',teams});toast('League saved')}
+async function createMarket(){
+  const cfg=S.config||DEFAULT_CONFIG;const title=$('#n-title').value.trim();const msg=$('#n-msg');
+  if(!title){msg.textContent='Give it a question.';msg.className='msg err';return}
+  const type=$('#n-type').value;let outcomes,probs;
+  if(type==='yn'){outcomes=['Yes','No'];const y=Math.min(99,Math.max(1,+$('#n-prob').value||50))/100;probs=[y,1-y]}
+  else if(type==='teams'){outcomes=cfg.teams.map(t=>t.name)}else if(type==='players'){outcomes=cfg.teams.flatMap(t=>t.players)}
+  else{outcomes=$('#n-outs').value.split('\n').map(s=>s.trim()).filter(Boolean)}
+  if(outcomes.length<2){msg.textContent='Need at least two outcomes.';msg.className='msg err';return}
+  if(!probs)probs=Array(outcomes.length).fill(1/outcomes.length);
+  const b=+$('#n-b').value||250;const q=qFromProbs(probs,b);const cl=$('#n-close').value;
+  const m={id:uid(),title,cat:$('#n-cat').value,outcomes,b,q,status:'open',winner:null,createdAt:Date.now(),closesAt:cl?new Date(cl+'T23:59:00').getTime():null,rules:$('#n-rules').value.trim(),volume:0,trades:0,history:[{t:Date.now(),p:prices(q,b)}]};
+  await api.set('markets/'+m.id,m);toast('Market created');$('#n-title').value='';$('#n-rules').value='';
+}
+async function toggleClose(id){const m=S.markets[id];await api.update('markets/'+id,{status:m.status==='open'?'closed':'open'})}
+async function resolveMarket(id){
+  const sel=$('#w-'+id);const w=sel&&sel.value!==''?+sel.value:null;if(w==null){toast('Pick the winning outcome first.');return}
+  const m=S.markets[id];if(!m)return;
+  await api.update('markets/'+id,{status:'resolved',winner:w,resolvedAt:Date.now()});
+  for(const ps of Object.values(S.positions)){if(ps.marketId!==id||ps.settled)continue;const win=(ps.shares&&ps.shares[w])||0;
+    if(win>0.005){const pl=await api.get('players/'+ps.uid);if(pl)await api.update('players/'+ps.uid,{cash:Math.round((pl.cash+win)*100)/100})}
+    await api.update('positions/'+posId(ps.uid,id),{settled:true})}
+  toast('Resolved: '+m.outcomes[w]+'. Winners paid.');
+}
+async function cancelMarket(id){const m=S.markets[id];if(!m)return;
+  for(const ps of Object.values(S.positions)){if(ps.marketId!==id||ps.settled)continue;const refund=Object.values(ps.cost||{}).reduce((s,x)=>s+x,0);
+    if(refund>0){const pl=await api.get('players/'+ps.uid);if(pl)await api.update('players/'+ps.uid,{cash:Math.round((pl.cash+refund)*100)/100})}
+    await api.del('positions/'+posId(ps.uid,id))}
+  await api.del('markets/'+id);toast('Market cancelled, stakes refunded.')}
+async function delMarket(id){await api.del('markets/'+id);toast('Deleted')}
+function editMarket(id){S.modal={type:'edit',id};renderModal()}
+async function saveEdit(id){const m=S.markets[id];if(!m)return;const outs=$('#e-outs').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(outs.length!==m.outcomes.length){toast('Keep the same number of outcomes (rename only).');return}
+  const cl=$('#e-close').value;await api.update('markets/'+id,{title:$('#e-title').value.trim()||m.title,rules:$('#e-rules').value.trim(),outcomes:outs,cat:$('#e-cat').value,closesAt:cl?new Date(cl+'T23:59:00').getTime():null});S.modal=null;toast('Saved')}
+async function grantCash(pid){const pl=await api.get('players/'+pid);if(pl)await api.update('players/'+pid,{cash:Math.round((pl.cash+500)*100)/100});toast('+$500 to '+handleOf(pid))}
+async function seedNow(){if(!S.config)await api.set('config/league',DEFAULT_CONFIG);for(const m of seedMarkets(S.config||DEFAULT_CONFIG))await api.set('markets/'+m.id,m);toast('Starter markets loaded')}
+function confirmReset(){S.modal={type:'reset'};renderModal()}
+async function doReset(){S.modal=null;
+  for(const id of Object.keys(S.positions))await api.del('positions/'+id);
+  for(const t of S.trades.slice())await api.del('trades/'+t.id);
+  for(const id of Object.keys(S.markets))await api.del('markets/'+id);
+  for(const pid of Object.keys(S.players))await api.update('players/'+pid,{cash:START_CASH});
+  for(const m of seedMarkets(S.config||DEFAULT_CONFIG))await api.set('markets/'+m.id,m);
+  toast('Season reset')}
+
+/* ---------- modals ---------- */
+function renderModal(){
+  const box=$('#modal');const me=myPlayer();
+  if(!S.modal&&S.mode!=='loading'&&S.playersLoaded&&!me&&S.canWrite&&S.me)S.modal={type:'handle'};
+  if(!S.modal){box.innerHTML='';return}
+  const md=S.modal;
+  if(md.type==='handle'){box.innerHTML=`<div class="modal-bg"><div class="modal"><h2>Pick your handle</h2><p>This is the name that shows on the leaderboard and in the trade feed. You start with ${money0(START_CASH)} in play money. None of this is real.</p>
+    <div class="field"><label>Handle</label><input id="h-name" maxlength="24" placeholder="e.g. Shankopotamus" value="${esc(pendingHandle())}" autofocus></div><div class="row" style="margin-top:14px"><button class="btn btn-primary" onclick="createPlayer()">Let's ride</button></div><div class="msg" id="h-msg"></div></div></div>`;setTimeout(()=>{const i=$('#h-name');if(i)i.focus()},0)}
+  else if(md.type==='auth'){const tab=md.tab||'in';box.innerHTML=`<div class="modal-bg" onclick="if(event.target===this){S.modal=null;renderModal()}"><div class="modal"><h2>${tab==='in'?'Sign in':'Create account'}</h2><p>${tab==='in'?'Same login as ScratchPath, if you have one.':'Free. Takes ten seconds. You get '+money0(START_CASH)+' in play money.'}</p>
+    <div class="seg"><button class="${tab==='in'?'on':''}" onclick="S.modal.tab='in';renderModal()">Sign in</button><button class="${tab==='up'?'on':''}" onclick="S.modal.tab='up';renderModal()">Sign up</button></div>
+    ${tab==='up'?`<div class="field"><label>Handle</label><input id="au-handle" maxlength="24" placeholder="e.g. Shankopotamus"></div>`:''}
+    <div class="field"><label>Email</label><input id="au-email" type="email" autocomplete="email"></div>
+    <div class="field"><label>Password</label><input id="au-pass" type="password" autocomplete="${tab==='in'?'current-password':'new-password'}" onkeydown="if(event.key==='Enter')doAuth('${tab}')"></div>
+    <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="au-btn" onclick="doAuth('${tab}')">${tab==='in'?'Sign in':'Create account'}</button><button class="btn btn-ghost" onclick="S.modal=null;renderModal()">Cancel</button></div><div class="msg" id="au-msg"></div></div></div>`;setTimeout(()=>{const i=$(tab==='up'?'#au-handle':'#au-email');if(i)i.focus()},0)}
+  else if(md.type==='reset'){box.innerHTML=`<div class="modal-bg"><div class="modal"><h2>Reset the whole season?</h2><p>Every market, bet, trade and bankroll goes away. Starter markets are rebuilt from the current team list. There is no undo.</p><div class="row"><button class="btn btn-danger" onclick="doReset()">Yes, reset everything</button><button class="btn btn-ghost" onclick="S.modal=null;renderModal()">Keep it</button></div></div></div>`}
+  else if(md.type==='edit'){const m=S.markets[md.id];if(!m){S.modal=null;box.innerHTML='';return}
+    box.innerHTML=`<div class="modal-bg"><div class="modal" style="max-width:520px"><h2>Edit market</h2>
+      <div class="field"><label>Question</label><input id="e-title" value="${esc(m.title)}"></div>
+      <div class="field"><label>Category</label><select id="e-cat">${CATS.map(c=>`<option value="${c[0]}" ${m.cat===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></div>
+      <div class="field"><label>Outcome names (same order, same count)</label><textarea id="e-outs" rows="${Math.min(8,m.outcomes.length)}">${esc(m.outcomes.join('\n'))}</textarea></div>
+      <div class="field"><label>Closes</label><input id="e-close" type="date" value="${m.closesAt?new Date(m.closesAt).toISOString().slice(0,10):''}"></div>
+      <div class="field"><label>Rules</label><textarea id="e-rules" rows="3">${esc(m.rules||'')}</textarea></div>
+      <div class="row" style="margin-top:14px"><button class="btn btn-primary" onclick="saveEdit('${m.id}')">Save</button><button class="btn btn-ghost" onclick="S.modal=null;renderModal()">Cancel</button></div></div></div>`}
+}
+async function createPlayer(){const name=$('#h-name').value.trim();const msg=$('#h-msg');if(name.length<2){msg.textContent='At least 2 characters.';msg.className='msg err';return}
+  if(Object.values(S.players).some(p=>(p.handle||'').toLowerCase()===name.toLowerCase())){msg.textContent='That handle is taken.';msg.className='msg err';return}
+  try{await api.set('players/'+S.me,{uid:S.me,handle:name,cash:START_CASH,joinedAt:Date.now()});try{localStorage.removeItem('rtgs-pending-handle')}catch(e){}S.modal=null;toast('Welcome, '+name+'. Don\'t lose it all on the first market.');render()}
+  catch(e){msg.textContent='Could not save. '+(e.message||'');msg.className='msg err'}}
+
+/* ---------- supabase auth ---------- */
+function pendingHandle(){try{const u=S.session&&S.session.user;const m=u&&u.user_metadata||{};return localStorage.getItem('rtgs-pending-handle')||m.username||m.full_name||''}catch(e){return''}}
+async function doAuth(tab){
+  const email=($('#au-email').value||'').trim(),pass=$('#au-pass').value||'',msg=$('#au-msg'),btn=$('#au-btn');
+  if(!email||pass.length<6){msg.textContent='Email and a password of at least 6 characters.';msg.className='msg err';return}
+  btn.disabled=true;msg.textContent='Working…';msg.className='msg';
+  try{
+    if(tab==='up'){const handle=($('#au-handle').value||'').trim();if(handle.length<2)throw new Error('Pick a handle first.');
+      try{localStorage.setItem('rtgs-pending-handle',handle)}catch(e){}
+      const{data,error}=await S.sb.auth.signUp({email,password:pass,options:{data:{full_name:handle,username:handle.toLowerCase().replace(/[^a-z0-9_]/g,'')}}});
+      if(error)throw error;
+      if(!data.session){msg.textContent='Account created. Check your email for the confirmation link, then come back and sign in.';msg.className='msg';btn.disabled=false;return}
+    }else{const{error}=await S.sb.auth.signInWithPassword({email,password:pass});if(error)throw error}
+    S.modal=null;renderModal();toast('Signed in');
+  }catch(e){msg.textContent=e.message||'Could not sign in.';msg.className='msg err';btn.disabled=false}
+}
+async function signOut(){try{await S.sb.auth.signOut()}catch(e){}S.session=null;S.me=null;S.isAdmin=false;S.canWrite=false;S.modal=null;render()}
+async function setSession(sess){
+  S.session=sess||null;S.me=sess?sess.user.id:null;S.canWrite=!!sess;S.isAdmin=false;
+  if(sess){try{const{data}=await S.sb.from('rtgs_admins').select('user_id').eq('user_id',S.me).maybeSingle();S.isAdmin=!!data}catch(e){}}
+  render();
+}
+function applyRow(r){if(!r||!r.col)return;applyLocal(r.col+'/'+r.id,r.data,'set')}
+async function loadAll(){
+  const{data,error}=await S.sb.from('rtgs_docs').select('col,id,data');if(error){console.warn(error);return}
+  const next={config:null,markets:{},players:{},positions:{},trades:[]};
+  for(const r of data){if(r.col==='config')next.config=r.data;else if(r.col==='trades')next.trades.push(r.data);else if(next[r.col])next[r.col][r.id]=r.data}
+  next.trades.sort((a,b)=>b.t-a.t);Object.assign(S,next);S.playersLoaded=true;S.loaded=true;render();
+}
+async function bootSupabase(){
+  S.sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON);S.mode='supabase';S.canWrite=false;
+  try{const{data}=await S.sb.auth.getSession();await setSession(data&&data.session)}catch(e){}
+  S.sb.auth.onAuthStateChange((ev,sess)=>{if((sess&&sess.user.id)!==(S.session&&S.session.user.id))setSession(sess)});
+  await loadAll();
+  try{S.sb.channel('rtgs-docs').on('postgres_changes',{event:'*',schema:'public',table:'rtgs_docs'},p=>{
+    if(p.eventType==='DELETE'){const o=p.old;if(o&&o.col)applyLocal(o.col+'/'+o.id,null,'del')}else applyRow(p.new);render()}).subscribe()}catch(e){}
+  setInterval(loadAll,20000);
+}
+
+/* ---------- boot ---------- */
+function anonId(){try{let a=localStorage.getItem('rtgs-anon');if(!a){a='anon-'+uid();localStorage.setItem('rtgs-anon',a)}return a}catch(e){return'anon-'+uid()}}
+async function boot(){
+  render();
+  let db=null,user=null;
+  try{if(window.claude&&claude.use){[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}}catch(e){}
+  if(!db&&!(window.claude&&claude.use)&&SUPABASE_URL&&window.supabase){try{await bootSupabase();return}catch(e){console.warn('Supabase unavailable, falling back to local',e)}}
+  if(!db){S.mode='local';S.me='local';S.isAdmin=true;S.canWrite=true;local.load();S.loaded=true;S.playersLoaded=true;render();return}
+  S.db=db;S.user=user;
+  try{S.me=user?await user.id():anonId()}catch(e){S.me=anonId()}
+  try{S.isAdmin=!!(user&&((await user.isOwner())||(await user.canEdit())))}catch(e){}
+  try{const cw=user?await user.can('data.write'):null;S.canWrite=cw!==false}catch(e){}
+  S.mode='db';
+  let pending=5;const done=()=>{if(--pending<=0&&!S.loaded){S.loaded=true}render()};
+  const timer=setTimeout(()=>{S.loaded=true;S.playersLoaded=true;render()},10000);
+  db.doc('config/league').onSnapshot(s=>{S.config=s.exists?s.data():null;done()},e=>done());
+  db.collection('markets').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const m=d.data();if(m&&m.id)o[m.id]=m});S.markets=o;done()},e=>done());
+  db.collection('players').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const p=d.data();if(p&&p.uid)o[p.uid]=p});S.players=o;S.playersLoaded=true;done()},e=>{S.playersLoaded=true;done()});
+  db.collection('positions').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const p=d.data();if(p&&p.uid&&p.marketId)o[posId(p.uid,p.marketId)]=p});S.positions=o;done()},e=>done());
+  db.collection('trades').orderBy('t','desc').limit(80).onSnapshot(s=>{S.trades=s.docs.map(d=>d.data()).filter(Boolean).sort((a,b)=>b.t-a.t);done()},e=>done());
+  setTimeout(()=>clearTimeout(timer),10001);
+}
+boot();
+</script>
+</body>
+</html>
