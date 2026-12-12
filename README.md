@@ -1,6 +1,7 @@
 # RTGS Markets
 
-Play-money prediction market for the RTGS golf season, styled after Polymarket.
+Play-money prediction market for the RTGS golf season, styled in ScratchPath's
+Pine & Sage palette (light default + matte pine-charcoal dark mode).
 One static page (`index.html`), no build step. Shared data lives in Supabase,
 same project and same logins as ScratchPath.
 
@@ -12,16 +13,20 @@ to https://rtgs-markets.pages.dev within about a minute. No build step.
 ## Database
 
 `schema.sql` has been applied to the ScratchPath Supabase project and the 20
-starter markets are loaded. To add another commissioner, run the last
-statement of `schema.sql` with their email in the SQL Editor. Re-running the
-whole file is safe.
+starter markets are loaded. Direct writes to `rtgs_docs` are restricted by RLS
+to accounts in `rtgs_admins`. Regular bettors register handles and execute
+trades through atomic Postgres RPCs (`rtgs_register_player`, `rtgs_trade`).
+Commissioner actions (`rtgs_resolve_market`, `rtgs_cancel_market`,
+`rtgs_grant_cash`, `rtgs_reset_season`) also run atomically in Postgres.
+To add another commissioner, run the last statement of `schema.sql` with their
+email in the SQL Editor. Re-running the whole file is safe.
 
 ## Access model
 
 | Visitor | Sees |
 |---|---|
 | Anyone with the link | Live board, odds, leaderboard, activity. Read only. |
-| Signed-in account | $1,000 play money, can bet, shows on leaderboard |
+| Signed-in account | $1,000 play money, can bet via atomic RPC, shows on leaderboard |
 | Listed in `rtgs_admins` | Admin tab: create, edit, close, resolve, cancel markets; edit teams; reset season |
 
 Sign-up is email + password + handle. Existing ScratchPath accounts work as-is.

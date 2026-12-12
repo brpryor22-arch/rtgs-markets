@@ -4,183 +4,259 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RTGS Markets</title>
-<meta name="claude:search" content="A play-money prediction market for a golf group's season-long points race, styled like Polymarket. People buy Yes or No shares on markets about which team wins the season, who takes an early lead, and funny side props, with prices that move as bets come in. Dark trading-app look with market cards, a price chart, a portfolio, a leaderboard and an admin panel for adding and resolving markets. Sign in with an email and password to bet. Also called a fake sportsbook, betting board or odds board.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2328473B'/%3E%3Cpath d='M12 7v18M12 8l11 4-11 4' stroke='%23F4F5F0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='12' cy='25' r='1.5' fill='%239B8352'/%3E%3C/svg%3E">
+<meta name="claude:search" content="A play-money prediction market for a golf group's season-long points race, styled in ScratchPath's Pine & Sage palette. People buy Yes or No shares on markets about which team wins the season, who takes an early lead, and funny side props, with prices that move as bets come in. Includes market cards, a price chart, a portfolio, a leaderboard, and an admin panel for adding and resolving markets.">
+<script>
+(function(){
+  try{
+    var t=localStorage.getItem('rtgs-theme');
+    if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);
+  }catch(e){}
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <style>
 :root{
-  /* Single-theme dark trading board. Navy-charcoal neutrals, one cool accent, Yes=blue / No=amber (never red/green alone). */
-  --bg:#0f1620; --surface:#171f2b; --surface-2:#1f2937; --border:#2a3646; --border-strong:#3a4a5e;
-  --text:#e9eef5; --muted:#8c9bb0; --faint:#5e6c80;
-  --accent:#4f8ef7; --accent-ink:#0b1b36;
-  --yes:#3b82f6; --yes-soft:rgba(59,130,246,.16);
-  --no:#f2a93b; --no-soft:rgba(242,169,59,.16);
-  --up:#4f8ef7; --down:#f2a93b;
-  --font-display:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --radius:12px;
+  /* ScratchPath v1.5 "Pine & Sage" palette (Light default, colorblind-safe: deep pine vs warm sand + explicit text/icon status). */
+  --bg:#F4F5F0;
+  --surface:#FFFFFF;
+  --surface-2:#EAECE6;
+  --border:#DCE0D8;
+  --border-strong:#C2C9BD;
+  --ink:#1B2420;
+  --ink-2:#55615B;
+  --faint:#5E6B64;
+  --accent:#28473B;
+  --accent-ink:#FFFFFF;
+  --accent-soft:#E2ECE7;
+  --warm:#9B8352;
+  --warm-soft:#F2EDE0;
+  --warm-ink:#5E4D2B;
+  --warm-solid:#5E4D2B;
+  --warm-solid-ink:#FFFFFF;
+  --yes:var(--accent);
+  --yes-soft:var(--accent-soft);
+  --yes-solid:var(--accent);
+  --yes-solid-ink:var(--accent-ink);
+  --no:var(--warm-ink);
+  --no-soft:var(--warm-soft);
+  --no-solid:var(--warm-solid);
+  --no-solid-ink:var(--warm-solid-ink);
+  --up:var(--accent);
+  --down:var(--warm-ink);
+  --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --radius:10px;
+  --radius-sm:6px;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  /* ScratchPath v1.5 matte pine-charcoal dark mode (zero slate-teal). */
+  --bg:#131715;
+  --surface:#1B211E;
+  --surface-2:#242C28;
+  --border:#313B36;
+  --border-strong:#44524B;
+  --ink:#EFF3F0;
+  --ink-2:#B0BCB5;
+  --faint:#8A9890;
+  --accent:#74A691;
+  --accent-ink:#101A16;
+  --accent-soft:#22332C;
+  --warm:#CBB37C;
+  --warm-soft:#2F2B1E;
+  --warm-ink:#EAD9AE;
+  --warm-solid:#CBB37C;
+  --warm-solid-ink:#1A1508;
+  --yes:var(--accent);
+  --yes-soft:var(--accent-soft);
+  --yes-solid:var(--accent);
+  --yes-solid-ink:var(--accent-ink);
+  --no:var(--warm-ink);
+  --no-soft:var(--warm-soft);
+  --no-solid:var(--warm-solid);
+  --no-solid-ink:var(--warm-solid-ink);
+  --up:var(--accent);
+  --down:var(--warm);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a{color:var(--accent);text-decoration:none}
-h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+a:hover{text-decoration:underline}
+h1,h2,h3{font-family:var(--font-sans);text-wrap:balance;margin:0;letter-spacing:-0.015em}
 .num{font-variant-numeric:tabular-nums}
 .sr{position:absolute;left:-9999px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* Nav */
-.nav{position:sticky;top:0;z-index:20;background:rgba(15,22,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
-.nav-in{max-width:1180px;margin:0 auto;padding:0 16px;height:60px;display:flex;align-items:center;gap:18px}
-.logo{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:18px;color:var(--text);white-space:nowrap}
-.logo .mark{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-size:15px}
-.tabs{display:flex;gap:4px;margin-left:8px}
-.tabs a{padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:600;font-size:14px}
-.tabs a.on,.tabs a:hover{color:var(--text);background:var(--surface-2)}
-.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
-.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-weight:600;font-size:13px;white-space:nowrap}
-.pill .cash{color:var(--text)}
-.pill .who{color:var(--muted);font-weight:500}
-claude-header{--claude-color:var(--text);--claude-background:var(--surface-2);--claude-radius:999px}
-.subnav{display:none;border-top:1px solid var(--border)}
+.nav{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border)}
+.nav-in{max-width:1180px;margin:0 auto;padding:0 16px;height:56px;display:flex;align-items:center;gap:14px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;color:var(--ink);white-space:nowrap;letter-spacing:-0.02em}
+.logo:hover{text-decoration:none}
+.logo .mark{width:28px;height:28px;border-radius:var(--radius-sm);background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-size:14px;font-weight:700}
+.tabs{display:flex;gap:4px;margin-left:6px}
+.tabs a{padding:7px 11px;border-radius:var(--radius-sm);color:var(--ink-2);font-weight:600;font-size:13px;border:1px solid transparent}
+.tabs a:hover{color:var(--ink);background:var(--surface-2);text-decoration:none}
+.tabs a.on{color:var(--accent);background:var(--accent-soft);border-color:var(--border)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.theme-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);color:var(--ink-2);font-weight:600;font-size:12px;white-space:nowrap}
+.theme-btn:hover{color:var(--ink);border-color:var(--border-strong)}
+.acct{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);font-weight:600;font-size:13px;white-space:nowrap}
+.acct .cash{color:var(--ink)}
+.acct .who{color:var(--ink-2);font-weight:500}
+.acct .signout{background:none;border:0;color:var(--ink-2);font-size:12px;font-weight:600;padding:0 0 0 4px;border-left:1px solid var(--border);padding-left:8px}
+.acct .signout:hover{color:var(--ink)}
+claude-header{--claude-color:var(--ink);--claude-background:var(--surface-2);--claude-radius:6px}
+.subnav{display:none;border-top:1px solid var(--border);background:var(--surface)}
 .subnav .tabs{margin:0;padding:6px 12px;overflow-x:auto}
-@media (max-width:760px){.nav .tabs{display:none}.subnav{display:block}.nav-in{gap:10px}}
+@media (max-width:760px){.nav .tabs{display:none}.subnav{display:block}.nav-in{gap:8px}.theme-btn .tl{display:none}}
 
 /* Layout */
-.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
-.banner{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--radius);margin-bottom:18px;font-size:14px;color:var(--muted)}
-.banner strong{color:var(--text)}
-.banner .x{margin-left:auto;background:none;border:0;color:var(--muted);font-size:18px;line-height:1;padding:0 4px}
-.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 16px 56px}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--radius);margin-bottom:14px;font-size:13px;color:var(--ink-2)}
+.banner.warn{background:var(--warm-soft);border-color:var(--warm);color:var(--warm-ink)}
+.banner strong{color:var(--ink)}
+.banner.warn strong{color:var(--warm-ink)}
+.banner .x{margin-left:auto;background:none;border:0;color:inherit;font-size:18px;line-height:1;padding:0 4px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-weight:600;font-size:13px}
-.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
-.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0 12px;height:38px;min-width:220px;flex:1 1 220px;max-width:360px}
-.search input{background:none;border:0;outline:0;width:100%;color:var(--text)}
+.chip{padding:6px 11px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--ink-2);font-weight:600;font-size:13px}
+.chip:hover{border-color:var(--border-strong);color:var(--ink)}
+.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 10px;height:36px;min-width:210px;flex:1 1 210px;max-width:340px}
+.search:focus-within{border-color:var(--accent)}
+.search input{background:none;border:0;outline:0;width:100%;color:var(--ink);font-size:13px}
 .search input::placeholder{color:var(--faint)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
-.empty{padding:50px 20px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:var(--radius)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.empty{padding:42px 20px;text-align:center;color:var(--ink-2);border:1px dashed var(--border-strong);border-radius:var(--radius);background:var(--surface)}
 
 /* Card */
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:12px;min-height:190px;transition:border-color .15s}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:11px;min-height:178px;transition:border-color .15s}
 .card:hover{border-color:var(--border-strong)}
-.card-head{display:flex;gap:12px;align-items:flex-start}
-.icon{width:42px;height:42px;border-radius:9px;flex:0 0 42px;display:grid;place-items:center;font-size:20px;background:var(--surface-2)}
-.card h3{font-size:15px;font-weight:600;font-family:var(--font-body);line-height:1.35;cursor:pointer}
-.card h3:hover{text-decoration:underline}
-.cat{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
-.bigpct{margin-left:auto;text-align:center;flex:0 0 auto}
-.bigpct .v{font-family:var(--font-display);font-size:24px;font-weight:700;line-height:1}
-.bigpct .l{font-size:11px;color:var(--muted);font-weight:600}
+.card-head{display:flex;gap:10px;align-items:flex-start}
+.icon{width:38px;height:38px;border-radius:var(--radius-sm);flex:0 0 38px;display:grid;place-items:center;font-size:18px;background:var(--surface-2);border:1px solid var(--border)}
+.card h3{font-size:14px;font-weight:600;line-height:1.35}
+.card h3 a{color:var(--ink);display:block}
+.card h3 a:hover{color:var(--accent);text-decoration:underline}
+.cat{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-bottom:2px}
+.bigpct{margin-left:auto;text-align:right;flex:0 0 auto;padding-left:6px}
+.bigpct .v{font-size:22px;font-weight:700;line-height:1;color:var(--ink)}
+.bigpct .l{font-size:11px;color:var(--ink-2);font-weight:600;margin-top:2px}
 .yn{display:flex;gap:8px;margin-top:auto}
-.btn{border:0;border-radius:9px;padding:10px 12px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:filter .12s}
-.btn:hover{filter:brightness(1.1)}
-.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
-.btn-yes{background:var(--yes-soft);color:var(--yes);flex:1}
-.btn-no{background:var(--no-soft);color:var(--no);flex:1}
-.btn-yes.solid{background:var(--yes);color:#fff}
-.btn-no.solid{background:var(--no);color:#1a1200}
-.btn-primary{background:var(--accent);color:#fff}
-.btn-ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}
-.btn-danger{background:var(--no-soft);color:var(--no);border:1px solid var(--border)}
-.btn-sm{padding:6px 10px;font-size:13px;border-radius:7px}
-.outrow{display:flex;align-items:center;gap:10px;font-size:14px}
+.yn .btn-yes,.yn .btn-no{flex:1}
+.btn{border:1px solid transparent;border-radius:var(--radius-sm);padding:9px 12px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .12s,border-color .12s,opacity .12s}
+.btn:hover:not(:disabled){opacity:.9}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn-yes{background:var(--yes-soft);color:var(--yes);border-color:var(--border)}
+.btn-no{background:var(--no-soft);color:var(--no);border-color:var(--border)}
+.btn-yes.solid{background:var(--yes-solid);color:var(--yes-solid-ink);border-color:var(--yes-solid)}
+.btn-no.solid{background:var(--no-solid);color:var(--no-solid-ink);border-color:var(--no-solid)}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-ghost{background:var(--surface-2);color:var(--ink);border-color:var(--border)}
+.btn-ghost:hover:not(:disabled){border-color:var(--border-strong)}
+.btn-danger{background:var(--warm-soft);color:var(--warm-ink);border-color:var(--warm)}
+.btn-sm{padding:5px 10px;font-size:12px;border-radius:var(--radius-sm)}
+.outrow{display:flex;align-items:center;gap:8px;font-size:13px}
 .outrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
-.outrow .pc{font-weight:700;width:46px;text-align:right}
-.outrow .bar{height:5px;border-radius:3px;background:var(--surface-2);width:70px;overflow:hidden}
+.outrow .pc{font-weight:700;width:38px;text-align:right;flex:0 0 auto}
+.outrow .bar{height:5px;border-radius:3px;background:var(--surface-2);width:54px;flex:0 0 54px;overflow:hidden;border:1px solid var(--border)}
 .outrow .bar i{display:block;height:100%;background:var(--accent)}
-.card-foot{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;margin-top:auto}
+.outrow .btn{flex:0 0 auto}
+.card-foot{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2);border-top:1px solid var(--border);padding-top:9px;margin-top:auto}
 .card-foot .r{margin-left:auto;display:flex;gap:6px;align-items:center}
-.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
-.tag.live{color:var(--accent)}
-.tag.closed{color:var(--no)}
-.tag.resolved{color:var(--text);background:var(--border)}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:var(--radius-sm);background:var(--surface-2);color:var(--ink-2);border:1px solid var(--border);white-space:nowrap}
+.tag.live{background:var(--accent-soft);color:var(--accent);border-color:var(--border)}
+.tag.closed{background:var(--warm-soft);color:var(--warm-ink);border-color:var(--warm)}
+.tag.resolved{background:var(--surface-2);color:var(--ink);border-color:var(--border-strong)}
 
 /* Detail */
-.back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;font-size:14px;margin-bottom:14px}
-.detail{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:600;font-size:13px;margin-bottom:12px}
+.back:hover{color:var(--ink);text-decoration:none}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:12px;align-items:start}
 @media (max-width:900px){.detail{grid-template-columns:1fr}}
-.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
-.panel+.panel{margin-top:14px}
-.d-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
-.d-head .icon{width:56px;height:56px;flex-basis:56px;font-size:26px}
-.d-head h1{font-size:22px;font-weight:700;line-height:1.25}
-.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}
-.hero{display:flex;align-items:baseline;gap:10px;margin:8px 0 4px}
-.hero .v{font-family:var(--font-display);font-size:40px;font-weight:700;line-height:1}
-.hero .d{font-weight:700;font-size:14px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.panel+.panel{margin-top:10px}
+.d-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+.d-head .icon{width:46px;height:46px;flex-basis:46px;font-size:22px}
+.d-head h1{font-size:20px;font-weight:700;line-height:1.25}
+.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--ink-2);margin-top:5px}
+.hero{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.hero .v{font-size:34px;font-weight:700;line-height:1;letter-spacing:-0.02em}
+.hero .d{font-weight:700;font-size:13px}
 .hero .d.up{color:var(--up)}.hero .d.down{color:var(--down)}
-canvas.chart{width:100%;height:220px;display:block}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.outs{display:flex;flex-direction:column;border-top:1px solid var(--border);margin-top:14px}
-.outs .o{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
-.outs .o.sel{background:linear-gradient(90deg,var(--surface-2),transparent)}
+canvas.chart{width:100%;height:210px;display:block}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:1px;margin-right:6px;vertical-align:3px}
+.outs{display:flex;flex-direction:column;border-top:1px solid var(--border);margin-top:12px}
+.outs .o{display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--border)}
+.outs .o.sel{background:var(--surface-2);border-radius:var(--radius-sm)}
 .outs .nm{flex:1;min-width:0;font-weight:600}
-.outs .sub{font-size:12px;color:var(--muted);font-weight:500}
-.outs .pc{font-family:var(--font-display);font-weight:700;font-size:20px;width:70px;text-align:right}
+.outs .sub{font-size:12px;color:var(--ink-2);font-weight:500}
+.outs .pc{font-weight:700;font-size:18px;width:62px;text-align:right}
 .outs .acts{display:flex;gap:6px}
-.rules{font-size:14px;color:var(--muted);white-space:pre-wrap}
-.rules h3,.panel h3.t{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);font-family:var(--font-body);font-weight:700;margin-bottom:8px}
-.trade{position:sticky;top:76px}
-.seg{display:flex;background:var(--surface-2);border-radius:9px;padding:3px;gap:3px}
-.seg button{flex:1;border:0;background:none;border-radius:7px;padding:8px;font-weight:700;color:var(--muted)}
-.seg button.on{background:var(--surface);color:var(--text)}
-.field{margin-top:14px}
-.field label{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px}
-.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;color:var(--text);outline:0}
+.rules{font-size:13px;color:var(--ink-2);white-space:pre-wrap}
+.rules h3,.panel h3.t{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:8px}
+.trade{position:sticky;top:68px}
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px;gap:2px}
+.seg button{flex:1;border:0;background:none;border-radius:4px;padding:7px;font-weight:600;font-size:13px;color:var(--ink-2)}
+.seg button.on{background:var(--surface);color:var(--ink);border:1px solid var(--border)}
+.seg button:disabled{opacity:.42;cursor:not-allowed}
+.field{margin-top:12px}
+.field label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-2);font-weight:600;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;color:var(--ink);outline:0}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
-.amt{display:flex;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:0 12px}
-.amt span{color:var(--muted);font-weight:700}
-.amt input{border:0!important;background:none!important;font-size:22px;font-weight:700;padding:10px 6px!important;text-align:right}
-.quick{display:flex;gap:6px;margin-top:8px}
-.quick button{flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:6px;font-size:12px;font-weight:700;color:var(--muted)}
-.quick button:hover{color:var(--text)}
-.kv{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:4px 0}
-.kv b{color:var(--text);font-weight:600}
-.kv.big b{font-size:16px;color:var(--accent)}
-.msg{margin-top:10px;font-size:13px;color:var(--muted);min-height:18px}
-.msg.err{color:var(--no)}
-.pos{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--muted)}
+.amt{display:flex;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 10px}
+.amt:focus-within{border-color:var(--accent)}
+.amt span{color:var(--ink-2);font-weight:700}
+.amt input{border:0!important;background:none!important;font-size:20px;font-weight:700;padding:8px 6px!important;text-align:right}
+.quick{display:flex;gap:5px;margin-top:6px}
+.quick button{flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 4px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.quick button:hover{color:var(--ink);border-color:var(--border-strong)}
+.kv{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);padding:3px 0;gap:8px}
+.kv b{color:var(--ink);font-weight:600}
+.kv.big b{font-size:15px;color:var(--accent)}
+.warn-inline{margin-top:6px;padding:6px 8px;border-radius:var(--radius-sm);background:var(--warm-soft);color:var(--warm-ink);border:1px solid var(--warm);font-size:12px;font-weight:600}
+.msg{margin-top:8px;font-size:12px;color:var(--ink-2);min-height:16px}
+.msg.err{color:var(--warm-ink);font-weight:600}
+.pos{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:13px;color:var(--ink-2)}
 
 /* Tables */
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);font-weight:700}
-td{padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);text-align:left;padding:7px 9px;border-bottom:1px solid var(--border);font-weight:700}
+td{padding:9px;border-bottom:1px solid var(--border);vertical-align:middle}
 td.r,th.r{text-align:right}
 tr:last-child td{border-bottom:0}
 .tblwrap{overflow-x:auto}
 .up{color:var(--up)}.down{color:var(--down)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
-.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
-.stat .l{font-size:12px;color:var(--muted);font-weight:600}
-.stat .v{font-family:var(--font-display);font-size:24px;font-weight:700;margin-top:4px}
-.rank{width:28px;height:28px;border-radius:50%;background:var(--surface-2);display:inline-grid;place-items:center;font-weight:700;font-size:13px}
-.rank.r1{background:var(--text);color:var(--bg)}
-.feed .it{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.stat .l{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);font-weight:700}
+.stat .v{font-size:22px;font-weight:700;margin-top:3px;letter-spacing:-0.015em}
+.rank{width:24px;height:24px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);display:inline-grid;place-items:center;font-weight:700;font-size:12px;color:var(--ink-2)}
+.rank.r1{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.feed .it{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;align-items:flex-start}
 .feed .it:last-child{border-bottom:0}
-.feed .av{width:34px;height:34px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:0 0 34px}
+.feed .av{width:30px;height:30px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);display:grid;place-items:center;font-weight:700;font-size:11px;flex:0 0 30px;color:var(--ink-2)}
 .feed .t{color:var(--faint);font-size:12px;margin-left:auto;white-space:nowrap}
-.feed .side-yes{color:var(--yes);font-weight:700}.feed .side-no{color:var(--no);font-weight:700}.feed .side-sell{color:var(--muted);font-weight:700}
+.feed .side-yes{color:var(--yes);font-weight:700}.feed .side-no{color:var(--no);font-weight:700}.feed .side-sell{color:var(--ink-2);font-weight:700}
 
 /* Admin */
-.admin{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.admin{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 @media (max-width:900px){.admin{grid-template-columns:1fr}}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.mrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px;flex-wrap:wrap}
+.mrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;flex-wrap:wrap}
+.mrow:last-child{border-bottom:0}
 .mrow .ttl{flex:1 1 200px;min-width:0;font-weight:600}
-.mrow select{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:6px 8px;color:var(--text);max-width:200px}
-.hint{font-size:12px;color:var(--faint);margin-top:6px}
-.modal-bg{position:fixed;inset:0;background:rgba(5,9,14,.7);display:grid;place-items:center;z-index:50;padding:16px}
-.modal{background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:24px;max-width:420px;width:100%}
-.modal h2{font-size:20px;margin-bottom:6px}
-.modal p{color:var(--muted);font-size:14px;margin:0 0 10px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+.mrow select{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 8px;color:var(--ink);max-width:190px;font-size:12px}
+.hint{font-size:12px;color:var(--ink-2);margin-top:4px}
+.modal-bg{position:fixed;inset:0;background:rgba(19,23,21,.64);display:grid;place-items:center;z-index:50;padding:16px}
+.modal{background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius);padding:20px;max-width:440px;width:100%;max-height:92vh;overflow-y:auto}
+.modal h2{font-size:18px;font-weight:700;margin-bottom:6px}
+.modal p{color:var(--ink-2);font-size:13px;margin:0 0 10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:var(--radius-sm);font-weight:600;font-size:13px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;border:1px solid var(--border-strong)}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -188,36 +264,66 @@ tr:last-child td{border-bottom:0}
 <body>
 <header class="nav">
   <div class="nav-in">
-    <a class="logo" href="#markets"><span class="mark">⛳</span><span id="brand">RTGS Markets</span></a>
-    <nav class="tabs" id="tabs"></nav>
+    <a class="logo" href="#markets"><span class="mark" aria-hidden="true">⛳</span><span id="brand">RTGS Markets</span></a>
+    <nav class="tabs" id="tabs" aria-label="Primary navigation"></nav>
     <div class="nav-right">
-      <span class="pill" id="pill"><span class="who">Loading…</span></span>
+      <button class="theme-btn" id="theme-btn" type="button" onclick="toggleTheme()" aria-label="Toggle color theme"></button>
+      <span id="pill"><span class="acct"><span class="who">Loading...</span></span></span>
       <claude-header></claude-header>
     </div>
   </div>
-  <div class="subnav"><nav class="tabs" id="tabs2"></nav></div>
+  <div class="subnav"><nav class="tabs" id="tabs2" aria-label="Mobile navigation"></nav></div>
 </header>
 <main class="wrap" id="app"></main>
 <div id="modal"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* ---------- theme ---------- */
+function getTheme(){return document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light'}
+function updateThemeBtn(){
+  const b=$('#theme-btn');if(!b)return;
+  const dark=getTheme()==='dark';
+  b.innerHTML=`<span aria-hidden="true">${dark?'☀':'☾'}</span><span class="tl">${dark?'Light':'Dark'}</span>`;
+  b.title=dark?'Switch to light mode':'Switch to dark mode';
+}
+function toggleTheme(){
+  const next=getTheme()==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',next);
+  try{localStorage.setItem('rtgs-theme',next)}catch(e){}
+  updateThemeBtn();
+  if(route().v==='market')drawChart(route().id);
+}
+
 /* ---------- utilities ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const money0=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
-const cents=p=>Math.round(p*100)+'¢';
+const cents=p=>{if(p>0&&p<0.005)return'<1¢';if(p<1&&p>0.995)return'>99¢';return Math.round(p*100)+'¢'};
 const pct=p=>Math.round(p*100)+'%';
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
-const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
+const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 const fmtDate=t=>t?new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
-let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2400)}
+function localDateStr(ms){
+  if(!ms)return'';
+  const d=new Date(ms);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function floorCents(n){return Math.floor((n+1e-9)*100)/100}
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 
 /* ---------- LMSR market maker ---------- */
 function lse(q,b){const m=Math.max(...q);return m+b*Math.log(q.reduce((s,x)=>s+Math.exp((x-m)/b),0))}
 function prices(q,b){const m=Math.max(...q);const e=q.map(x=>Math.exp((x-m)/b));const s=e.reduce((a,x)=>a+x,0);return e.map(x=>x/s)}
-function sharesForCost(q,b,i,A){const m=Math.max(...q);const e=q.map(x=>Math.exp((x-m)/b));const S=e.reduce((a,x)=>a+x,0);const inner=S*Math.exp(A/b)-(S-e[i]);return m+b*Math.log(inner)-q[i]}
+function sharesForCost(q,b,i,A){
+  if(A<=0)return 0;
+  const pr=prices(q,b);
+  const pi=Math.max(pr[i],1e-12);
+  const ratio=-((1-pi)/pi)*Math.expm1(-A/b);
+  return A+b*Math.log1p(ratio);
+}
 function costOfShares(q,b,i,n){const q2=q.slice();q2[i]+=n;return lse(q2,b)-lse(q,b)}
 function qFromProbs(p,b){return p.map(x=>b*Math.log(Math.max(x,0.005)))}
 
@@ -227,7 +333,7 @@ const START_CASH=1000;
 const SUPABASE_URL='https://wppihkrosdcixauvaytv.supabase.co';
 const SUPABASE_ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndwcGloa3Jvc2RjaXhhdXZheXR2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5MTEyOTAsImV4cCI6MjA5MTQ4NzI5MH0.SxyXPKMefCBbZM7l3A9Mf_cwo2C-1HS_PCjyeaLpx7U';
 const CATS=[['team','Team Race','🏆'],['season','Season','📅'],['monthly','Monthly','🗓️'],['props','Props','🍺']];
-const catIcon=c=>(CATS.find(x=>x[0]===c)||[,, '🎯'])[2];
+const catIcon=c=>(CATS.find(x=>x[0]===c)||[,,'🎯'])[2];
 const catName=c=>(CATS.find(x=>x[0]===c)||[,'Other'])[1];
 
 /* Example league used only in local (not signed-in) mode. Shared mode reads the league from the database. */
@@ -267,7 +373,12 @@ function seedMarkets(cfg){
 }
 
 /* ---------- state ---------- */
-const S={mode:'loading',db:null,sb:null,session:null,user:null,me:null,isAdmin:false,canWrite:true,config:null,markets:{},players:{},positions:{},trades:[],loaded:false,sel:{},dismissed:false};
+const S={
+  mode:'loading',db:null,sb:null,session:null,user:null,me:null,
+  isAdmin:false,canWrite:true,config:null,markets:{},players:{},positions:{},trades:[],
+  loaded:false,playersLoaded:false,loadErr:null,
+  sel:{},keepSel:false,modal:null,dismissed:false,busy:false
+};
 const LS='rtgs-markets-local-v1';
 
 /* ---------- backend: db or local ---------- */
@@ -276,24 +387,47 @@ const local={
     if(!S.config){S.config=DEFAULT_CONFIG;seedMarkets(S.config).forEach(m=>S.markets[m.id]=m)}},
   save(){try{localStorage.setItem(LS,JSON.stringify({config:S.config,markets:S.markets,players:S.players,positions:S.positions,trades:S.trades.slice(0,200)}))}catch(e){}}
 };
-function splitPath(p){const parts=p.split('/');return{col:parts[0],id:parts[1]}}
+function splitPath(p){const i=p.indexOf('/');return{col:p.slice(0,i),id:p.slice(i+1)}}
 function applyLocal(path,data,mode){const{col,id}=splitPath(path);
   if(col==='config'){S.config=mode==='del'?null:{...(mode==='update'?S.config:{}),...data};return}
-  const bag=col==='trades'?null:S[col];
-  if(col==='trades'){if(mode==='del')S.trades=S.trades.filter(t=>t.id!==id);else S.trades=[data,...S.trades.filter(t=>t.id!==id)];return}
+  if(col==='trades'){if(mode==='del')S.trades=S.trades.filter(t=>t.id!==id);else S.trades=[data,...S.trades.filter(t=>t.id!==id)].sort((a,b)=>b.t-a.t);return}
+  const bag=S[col];if(!bag)return;
   if(mode==='del')delete bag[id];else bag[id]={...(mode==='update'?(bag[id]||{}):{}),...data};
 }
 function sbErr(e){const m=(e&&e.message)||'Request failed';if(/row-level security|permission denied|JWT/i.test(m))return'Sign in to do that.';return m}
 const api={
-  async get(path){if(S.db){const s=await S.db.doc(path).get();return s.exists?s.data():null}
+  async get(path){
+    if(S.db){const s=await S.db.doc(path).get();return s.exists?s.data():null}
     if(S.sb){const{col,id}=splitPath(path);const{data,error}=await S.sb.from('rtgs_docs').select('data').eq('col',col).eq('id',id).maybeSingle();if(error)throw new Error(sbErr(error));return data?data.data:null}
-    const{col,id}=splitPath(path);if(col==='config')return S.config;if(col==='trades')return S.trades.find(t=>t.id===id)||null;return S[col][id]||null},
-  async set(path,data){if(S.db){await S.db.doc(path).set(data)}else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.from('rtgs_docs').upsert({col,id,data,updated_at:new Date().toISOString()});if(error)throw new Error(sbErr(error))}
-    applyLocal(path,data,'set');if(S.mode==='local')local.save();render()},
-  async update(path,patch){if(S.db){await S.db.doc(path).update(patch)}else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.rpc('rtgs_merge',{p_col:col,p_id:id,p_patch:patch});if(error)throw new Error(sbErr(error))}
-    applyLocal(path,patch,'update');if(S.mode==='local')local.save();render()},
-  async del(path){if(S.db){await S.db.doc(path).delete()}else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.from('rtgs_docs').delete().eq('col',col).eq('id',id);if(error)throw new Error(sbErr(error))}
-    applyLocal(path,null,'del');if(S.mode==='local')local.save();render()}
+    const{col,id}=splitPath(path);if(col==='config')return S.config;if(col==='trades')return S.trades.find(t=>t.id===id)||null;return(S[col]&&S[col][id])||null;
+  },
+  async listPositionsForMarket(mid){
+    if(S.sb){
+      const{data,error}=await S.sb.from('rtgs_docs').select('id,data').eq('col','positions');
+      if(error)throw new Error(sbErr(error));
+      return(data||[]).map(r=>r.data).filter(ps=>ps&&ps.marketId===mid);
+    }
+    if(S.db){
+      const snap=await S.db.collection('positions').get();
+      return snap.docs.map(d=>d.data()).filter(ps=>ps&&ps.marketId===mid);
+    }
+    return Object.values(S.positions).filter(ps=>ps&&ps.marketId===mid);
+  },
+  async set(path,data,silent){
+    if(S.db){await S.db.doc(path).set(data)}
+    else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.from('rtgs_docs').upsert({col,id,data,updated_at:new Date().toISOString()});if(error)throw new Error(sbErr(error))}
+    applyLocal(path,data,'set');if(S.mode==='local')local.save();if(!silent)render();
+  },
+  async update(path,patch,silent){
+    if(S.db){await S.db.doc(path).update(patch)}
+    else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.rpc('rtgs_merge',{p_col:col,p_id:id,p_patch:patch});if(error)throw new Error(sbErr(error))}
+    applyLocal(path,patch,'update');if(S.mode==='local')local.save();if(!silent)render();
+  },
+  async del(path,silent){
+    if(S.db){await S.db.doc(path).delete()}
+    else if(S.sb){const{col,id}=splitPath(path);const{error}=await S.sb.from('rtgs_docs').delete().eq('col',col).eq('id',id);if(error)throw new Error(sbErr(error))}
+    applyLocal(path,null,'del');if(S.mode==='local')local.save();if(!silent)render();
+  }
 };
 
 /* ---------- derived ---------- */
@@ -303,84 +437,187 @@ const isBinary=m=>m.outcomes.length===2&&m.outcomes[0]==='Yes'&&m.outcomes[1]===
 const tradable=m=>m.status==='open'&&!(m.closesAt&&m.closesAt<Date.now());
 const posId=(u,mid)=>u+'__'+mid;
 function myPlayer(){return S.me?S.players[S.me]:null}
-function netWorth(pid){const p=S.players[pid];if(!p)return 0;let v=p.cash;for(const ps of Object.values(S.positions)){if(ps.uid!==pid||ps.settled)continue;const m=S.markets[ps.marketId];if(!m)continue;const pr=mPrices(m);for(const[i,n]of Object.entries(ps.shares||{}))v+=n*(m.status==='resolved'?(m.winner==i?1:0):pr[i])}return v}
+function playerBasis(p){return START_CASH+((p&&p.granted)||0)}
+function netWorth(pid){
+  const p=S.players[pid];if(!p)return 0;
+  let v=p.cash;
+  for(const ps of Object.values(S.positions)){
+    if(ps.uid!==pid||ps.settled)continue;
+    const m=S.markets[ps.marketId];if(!m)continue;
+    const pr=mPrices(m);
+    for(const[i,n]of Object.entries(ps.shares||{})){
+      if(n<0.005)continue;
+      v+=n*(m.status==='resolved'?(m.winner==i?1:0):pr[i]);
+    }
+  }
+  return v;
+}
 function handleOf(pid){const p=S.players[pid];return p&&p.handle?p.handle:'Golfer-'+String(pid).slice(-4)}
 
 /* ---------- routing / render ---------- */
 const TABS=[['markets','Markets'],['portfolio','Portfolio'],['leaderboard','Leaderboard'],['activity','Activity']];
 function route(){const h=location.hash.replace('#','');if(h.startsWith('m-'))return{v:'market',id:h.slice(2)};if(h==='admin'&&S.isAdmin)return{v:'admin'};return{v:TABS.some(t=>t[0]===h)?h:'markets'}}
-window.addEventListener('hashchange',()=>{S.sel={};render()});
-function render(){
-  const r=route();
+window.addEventListener('hashchange',()=>{if(S.keepSel)S.keepSel=false;else S.sel={};render()});
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&S.modal&&S.modal.type!=='handle'){S.modal=null;renderModal()}
+});
+let resizeT;
+window.addEventListener('resize',()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{if(route().v==='market')drawChart(route().id)},120)});
+
+function renderHeader(r){
   const tabs=TABS.concat(S.isAdmin?[['admin','Admin']]:[]).map(([k,l])=>`<a href="#${k}" class="${r.v===k?'on':''}">${l}</a>`).join('');
   $('#tabs').innerHTML=tabs;$('#tabs2').innerHTML=tabs;
   $('#brand').textContent=(S.config&&S.config.seasonName?S.config.seasonName.replace(/season/i,'').trim()||'RTGS':'RTGS')+' Markets';
+  updateThemeBtn();
   const me=myPlayer();
-  const signout=S.mode==='supabase'&&S.session?` <button class="x" style="background:none;border:0;color:var(--muted);font-size:12px;font-weight:600;padding:0 0 0 4px" onclick="signOut()" title="Sign out">Sign out</button>`:'';
-  $('#pill').innerHTML=S.mode==='loading'?'<span class="who">Loading…</span>':me?`<span class="cash num">${money(me.cash)}</span><span class="who">${esc(me.handle||handleOf(S.me))}</span>${signout}`:
-    S.mode==='supabase'&&!S.session?`<button class="btn btn-primary btn-sm" onclick="S.modal={type:'auth',tab:'in'};renderModal()">Sign in</button>`:`<span class="who">${S.mode==='db'||S.mode==='supabase'?(S.canWrite?'Pick a handle':'Read only'):'Not signed in'}</span>${signout}`;
+  const signout=S.mode==='supabase'&&S.session?`<button class="signout" type="button" onclick="signOut()" title="Sign out">Sign out</button>`:'';
+  $('#pill').innerHTML=S.mode==='loading'?'<span class="acct"><span class="who">Loading...</span></span>':me?`<span class="acct"><span class="cash num">${money(me.cash)}</span><span class="who">${esc(me.handle||handleOf(S.me))}</span>${signout}</span>`:
+    S.mode==='supabase'&&!S.session?`<button class="btn btn-primary btn-sm" type="button" onclick="S.modal={type:'auth',tab:'in'};renderModal()">Sign in</button>`:`<span class="acct"><span class="who">${S.mode==='db'||S.mode==='supabase'?(S.canWrite?'Pick a handle':'Read only'):'Not signed in'}</span>${signout}</span>`;
+}
+
+function adminFormDirty(){
+  const ids=['n-title','n-rules','n-outs'];
+  return ids.some(id=>{const el=$('#'+id);return el&&el.value.trim().length>0});
+}
+
+function render(opts){
+  const bg=!!(opts&&opts.bg);
+  const r=route();
+  renderHeader(r);
+
+  const active=document.activeElement;
+  const activeTag=active&&active.tagName;
+  const isEditing=activeTag==='INPUT'||activeTag==='TEXTAREA'||activeTag==='SELECT';
+
+  /* Preserve live user input during background syncs (realtime / 20s poll). */
+  if(bg){
+    if(r.v==='markets'&&active&&active.id==='q'){
+      renderGridOnly();
+      const bm=$('#board-meta');if(bm)bm.innerHTML=boardMetaHtml();
+      return;
+    }
+    if(r.v==='admin'&&(isEditing||adminFormDirty()))return;
+  }
+
+  let amtFocus=null;
+  if(bg&&r.v==='market'&&active&&active.id==='amt'){
+    amtFocus={start:active.selectionStart,end:active.selectionEnd};
+  }
+
   const app=$('#app');
   let html=bannerHtml();
-  if(r.v==='markets')html+=viewMarkets();else if(r.v==='market')html+=viewMarket(r.id);else if(r.v==='portfolio')html+=viewPortfolio();else if(r.v==='leaderboard')html+=viewLeaderboard();else if(r.v==='activity')html+=viewActivity();else if(r.v==='admin')html+=viewAdmin();
+  if(!S.loaded&&!S.loadErr&&S.mode!=='local'){
+    html+=`<div class="empty">Loading markets...</div>`;
+  }else if(r.v==='markets'){
+    html+=viewMarkets();
+  }else if(r.v==='market'){
+    html+=viewMarket(r.id);
+  }else if(r.v==='portfolio'){
+    html+=viewPortfolio();
+  }else if(r.v==='leaderboard'){
+    html+=viewLeaderboard();
+  }else if(r.v==='activity'){
+    html+=viewActivity();
+  }else if(r.v==='admin'){
+    html+=viewAdmin();
+  }
   app.innerHTML=html;
-  if(r.v==='market')drawChart(r.id);
-  renderModal();
+  if(r.v==='market'&&S.markets[r.id])drawChart(r.id);
+
+  if(amtFocus){
+    const el=$('#amt');
+    if(el){el.focus();try{if(amtFocus.start!=null)el.setSelectionRange(amtFocus.start,amtFocus.end)}catch(e){}}
+  }
+
+  /* Never clobber an open modal during a background sync. */
+  if(!(bg&&S.modal&&$('#modal').firstElementChild)){
+    renderModal();
+  }
 }
+
 function bannerHtml(){
+  if(S.loadErr)return`<div class="banner warn"><span>!</span><div><strong>Could not load live data.</strong> ${esc(S.loadErr)} <a href="#" onclick="event.preventDefault();S.loadErr=null;loadAll()">Retry</a></div></div>`;
   if(S.dismissed)return'';
-  if(S.mode==='local')return`<div class="banner"><span>🔒</span><div><strong>Local practice mode.</strong> You are not signed in to Claude, so bets stay in this browser and nobody else sees them. Sign in and ask the commissioner for Contributor access to join the shared book.</div><button class="x" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
-  if(S.mode==='supabase'&&!S.session)return`<div class="banner"><span>👀</span><div><strong>Browsing as a guest.</strong> You can see every line, but you need an account to bet. <a href="#" onclick="event.preventDefault();S.modal={type:'auth',tab:'in'};renderModal()">Sign in</a> with your ScratchPath login or create one. Everyone starts with ${money0(START_CASH)} in play money.</div><button class="x" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
-  if(S.mode==='db'&&!S.canWrite)return`<div class="banner"><span>👀</span><div><strong>Read only.</strong> You can see the board, but placing bets needs Contributor access. Ask the commissioner to share the page with you as a Contributor.</div><button class="x" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
+  if(S.mode==='local')return`<div class="banner"><span>🔒</span><div><strong>Local practice mode.</strong> Bets stay in this browser and nobody else sees them. Sign in on the hosted site to join the shared book.</div><button class="x" type="button" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
+  if(S.mode==='supabase'&&!S.session)return`<div class="banner"><span>👀</span><div><strong>Browsing as a guest.</strong> You can see every line, but you need an account to bet. <a href="#" onclick="event.preventDefault();S.modal={type:'auth',tab:'in'};renderModal()">Sign in</a> with your ScratchPath login or create one. Everyone starts with ${money0(START_CASH)} in play money.</div><button class="x" type="button" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
+  if(S.mode==='db'&&!S.canWrite)return`<div class="banner"><span>👀</span><div><strong>Read only.</strong> You can see the board, but placing bets needs Contributor access. Ask the commissioner to share the page with you as a Contributor.</div><button class="x" type="button" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div>`;
   return'';
 }
 
 /* ---------- markets list ---------- */
-function viewMarkets(){
-  const cat=S.sel.cat||'all',qq=(S.sel.q||'').toLowerCase();
-  let list=mktList().filter(m=>(cat==='all'||m.cat===cat)&&(!qq||m.title.toLowerCase().includes(qq)||m.outcomes.some(o=>o.toLowerCase().includes(qq))));
+function boardMetaHtml(){
   const vol=Object.values(S.markets).reduce((s,m)=>s+(m.volume||0),0);
-  const chips=[['all','All'],...CATS.map(c=>[c[0],c[1]])].map(([k,l])=>`<button class="chip ${cat===k?'on':''}" onclick="S.sel.cat='${k}';render()">${l}</button>`).join('');
+  return`<span class="num">${Object.keys(S.markets).length} markets</span><span>·</span><span class="num">${money0(vol)} volume</span><span>·</span><span class="num">${Object.keys(S.players).length} bettors</span>`;
+}
+function filteredMarkets(){
+  const cat=S.sel.cat||'all',qq=(S.sel.q||'').trim().toLowerCase();
+  return mktList().filter(m=>(cat==='all'||m.cat===cat)&&(!qq||m.title.toLowerCase().includes(qq)||m.outcomes.some(o=>o.toLowerCase().includes(qq))));
+}
+function viewMarkets(){
+  const cat=S.sel.cat||'all';
+  const list=filteredMarkets();
+  const chips=[['all','All'],...CATS.map(c=>[c[0],c[1]])].map(([k,l])=>`<button type="button" class="chip ${cat===k?'on':''}" onclick="S.sel.cat='${k}';render()">${l}</button>`).join('');
   return`<div class="toolbar"><div class="chips">${chips}</div>
-    <label class="search"><span>🔍</span><input id="q" placeholder="Search markets" value="${esc(S.sel.q||'')}" oninput="S.sel.q=this.value;renderGridOnly()"></label></div>
-    <div class="meta" style="margin:-6px 0 14px"><span>${Object.keys(S.markets).length} markets</span><span>·</span><span>${money0(vol)} volume</span><span>·</span><span>${Object.keys(S.players).length} bettors</span></div>
+    <label class="search"><span aria-hidden="true">⌕</span><input id="q" placeholder="Search markets" value="${esc(S.sel.q||'')}" oninput="S.sel.q=this.value;renderGridOnly()"></label></div>
+    <div class="meta" id="board-meta" style="margin:-4px 0 12px">${boardMetaHtml()}</div>
     <div class="grid" id="grid">${gridHtml(list)}</div>`;
 }
-function renderGridOnly(){const cat=S.sel.cat||'all',qq=(S.sel.q||'').toLowerCase();const list=mktList().filter(m=>(cat==='all'||m.cat===cat)&&(!qq||m.title.toLowerCase().includes(qq)||m.outcomes.some(o=>o.toLowerCase().includes(qq))));$('#grid').innerHTML=gridHtml(list)}
+function renderGridOnly(){const g=$('#grid');if(g)g.innerHTML=gridHtml(filteredMarkets())}
 function gridHtml(list){if(!list.length)return`<div class="empty" style="grid-column:1/-1">No markets match. The commissioner can add some from the Admin tab.</div>`;return list.map(cardHtml).join('')}
-function statusTag(m){if(m.status==='resolved')return`<span class="tag resolved">Resolved: ${esc(m.outcomes[m.winner])}</span>`;if(!tradable(m))return`<span class="tag closed">Closed</span>`;return`<span class="tag live">Live</span>`}
+function statusTag(m){
+  if(m.status==='resolved')return`<span class="tag resolved"><span aria-hidden="true">✓</span> Resolved: ${esc(m.outcomes[m.winner])}</span>`;
+  if(!tradable(m))return`<span class="tag closed"><span aria-hidden="true">⏸</span> Closed</span>`;
+  return`<span class="tag live"><span aria-hidden="true">●</span> Live</span>`;
+}
 function cardHtml(m){
-  const p=mPrices(m);const go=`location.hash='m-${m.id}'`;
+  const p=mPrices(m);const idEsc=esc(m.id);
   let body;
   if(isBinary(m)){
-    body=`<div class="card-head"><div class="icon">${catIcon(m.cat)}</div><div style="min-width:0"><div class="cat">${catName(m.cat)}</div><h3 onclick="${go}">${esc(m.title)}</h3></div><div class="bigpct"><div class="v num">${pct(p[0])}</div><div class="l">chance</div></div></div>
-      <div class="yn"><button class="btn btn-yes" ${tradable(m)?'':'disabled'} onclick="openTrade('${m.id}',0)">Buy Yes <span class="num">${cents(p[0])}</span></button><button class="btn btn-no" ${tradable(m)?'':'disabled'} onclick="openTrade('${m.id}',1)">Buy No <span class="num">${cents(p[1])}</span></button></div>`;
+    body=`<div class="card-head"><div class="icon" aria-hidden="true">${catIcon(m.cat)}</div><div style="min-width:0"><div class="cat">${catName(m.cat)}</div><h3><a href="#m-${idEsc}">${esc(m.title)}</a></h3></div><div class="bigpct"><div class="v num">${pct(p[0])}</div><div class="l">Yes</div></div></div>
+      <div class="yn"><button type="button" class="btn btn-yes" ${tradable(m)?'':'disabled'} onclick="openTrade('${idEsc}',0,'buy')">Buy Yes <span class="num">${cents(p[0])}</span></button><button type="button" class="btn btn-no" ${tradable(m)?'':'disabled'} onclick="openTrade('${idEsc}',1,'buy')">Buy No <span class="num">${cents(p[1])}</span></button></div>`;
   }else{
     const order=p.map((x,i)=>i).sort((a,b)=>p[b]-p[a]).slice(0,3);
-    body=`<div class="card-head"><div class="icon">${catIcon(m.cat)}</div><div style="min-width:0"><div class="cat">${catName(m.cat)}</div><h3 onclick="${go}">${esc(m.title)}</h3></div></div>
-      <div style="display:flex;flex-direction:column;gap:7px">${order.map(i=>`<div class="outrow"><span class="nm">${esc(m.outcomes[i])}</span><span class="bar"><i style="width:${Math.max(2,p[i]*100)}%"></i></span><span class="pc num">${pct(p[i])}</span><button class="btn btn-yes btn-sm" ${tradable(m)?'':'disabled'} onclick="openTrade('${m.id}',${i})">Buy</button></div>`).join('')}
-      ${m.outcomes.length>3?`<div class="hint" style="cursor:pointer" onclick="${go}">+${m.outcomes.length-3} more outcomes</div>`:''}</div>`;
+    body=`<div class="card-head"><div class="icon" aria-hidden="true">${catIcon(m.cat)}</div><div style="min-width:0"><div class="cat">${catName(m.cat)}</div><h3><a href="#m-${idEsc}">${esc(m.title)}</a></h3></div></div>
+      <div style="display:flex;flex-direction:column;gap:6px">${order.map(i=>`<div class="outrow"><span class="nm">${esc(m.outcomes[i])}</span><span class="bar"><i style="width:${Math.max(2,p[i]*100)}%"></i></span><span class="pc num">${pct(p[i])}</span><button type="button" class="btn btn-yes btn-sm" ${tradable(m)?'':'disabled'} onclick="openTrade('${idEsc}',${i},'buy')">Buy</button></div>`).join('')}
+      ${m.outcomes.length>3?`<div class="hint"><a href="#m-${idEsc}">+${m.outcomes.length-3} more ${m.outcomes.length-3===1?'outcome':'outcomes'}</a></div>`:''}</div>`;
   }
   return`<div class="card">${body}<div class="card-foot"><span class="num">${money0(m.volume||0)} vol</span>${m.closesAt?`<span>· closes ${fmtDate(m.closesAt)}</span>`:''}<span class="r">${statusTag(m)}</span></div></div>`;
 }
-function openTrade(id,i){S.sel={out:i,side:'buy'};location.hash='m-'+id;if(route().v==='market')render()}
+function openTrade(id,i,side){
+  S.sel={out:i,side:side||'buy'};
+  const target='m-'+id;
+  if(location.hash.replace('#','')===target){render();return}
+  S.keepSel=true;
+  location.hash=target;
+}
 
 /* ---------- market detail ---------- */
 function viewMarket(id){
   const m=S.markets[id];if(!m)return`<a class="back" href="#markets">← Markets</a><div class="empty">That market does not exist (or was deleted).</div>`;
   const p=mPrices(m);const bin=isBinary(m);
-  if(S.sel.out==null)S.sel.out=bin?0:p.indexOf(Math.max(...p));if(!S.sel.side)S.sel.side='buy';
-  const h=m.history||[];const first=h.length?h[0].p[bin?0:S.sel.out]:p[0];const cur=bin?p[0]:p[S.sel.out];const d=cur-first;
+  if(S.sel.out==null||S.sel.out<0||S.sel.out>=m.outcomes.length)S.sel.out=bin?0:p.indexOf(Math.max(...p));
+  if(!S.sel.side)S.sel.side='buy';
   const myPos=S.me?S.positions[posId(S.me,m.id)]:null;
+  const heldSel=(myPos&&myPos.shares&&myPos.shares[S.sel.out])||0;
+  if(S.sel.side==='sell'&&heldSel<=0.005){S.sel.side='buy';S.sel.amt=''}
+  const heroIdx=bin?0:S.sel.out;
+  const h=m.history||[];
+  const cur=p[heroIdx];
+  const first=h.length&&h[0].p&&h[0].p[heroIdx]!=null?h[0].p[heroIdx]:cur;
+  const d=cur-first;
   const mTrades=S.trades.filter(t=>t.marketId===m.id).slice(0,12);
-  const outs=m.outcomes.map((o,i)=>{const n=myPos&&myPos.shares&&myPos.shares[i]||0;return`<div class="o ${S.sel.out===i?'sel':''}"><div class="nm">${esc(o)}${n>0.005?`<div class="sub">You hold ${n.toFixed(1)} shares</div>`:''}</div><div class="pc num">${pct(p[i])}</div><div class="acts">${bin?'':`<button class="btn btn-yes btn-sm ${S.sel.out===i&&S.sel.side==='buy'?'solid':''}" ${tradable(m)?'':'disabled'} onclick="S.sel.out=${i};S.sel.side='buy';render()">Buy ${cents(p[i])}</button>`}${n>0.005?`<button class="btn btn-ghost btn-sm" ${tradable(m)?'':'disabled'} onclick="S.sel.out=${i};S.sel.side='sell';render()">Sell</button>`:''}</div></div>`}).join('');
+  const outs=m.outcomes.map((o,i)=>{
+    const n=(myPos&&myPos.shares&&myPos.shares[i])||0;
+    return`<div class="o ${S.sel.out===i?'sel':''}"><div class="nm">${esc(o)}${n>=0.005?`<div class="sub num">You hold ${n.toFixed(1)} shares</div>`:''}</div><div class="pc num">${pct(p[i])}</div><div class="acts">${bin?'':`<button type="button" class="btn btn-yes btn-sm ${S.sel.out===i&&S.sel.side==='buy'?'solid':''}" ${tradable(m)?'':'disabled'} onclick="selectOutcome(${i},'buy')">Buy ${cents(p[i])}</button>`}${n>=0.005?`<button type="button" class="btn btn-ghost btn-sm ${S.sel.out===i&&S.sel.side==='sell'?'solid':''}" ${tradable(m)?'':'disabled'} onclick="selectOutcome(${i},'sell')">Sell</button>`:''}</div></div>`;
+  }).join('');
   return`<a class="back" href="#markets">← Markets</a>
   <div class="detail">
     <div>
       <div class="panel">
-        <div class="d-head"><div class="icon">${catIcon(m.cat)}</div><div><div class="cat">${catName(m.cat)}</div><h1>${esc(m.title)}</h1>
-          <div class="meta"><span class="num">${money0(m.volume||0)} volume</span><span>·</span><span>${m.trades||0} ${m.trades===1?'trade':'trades'}</span>${m.closesAt?`<span>·</span><span>Closes ${fmtDate(m.closesAt)}</span>`:''}<span>·</span>${statusTag(m)}</div></div></div>
-        <div class="hero"><span class="v num">${pct(cur)}</span><span style="color:var(--muted);font-weight:600">${bin?'Yes':esc(m.outcomes[S.sel.out])}</span><span class="d num ${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(Math.round(d*100))} pts since open</span></div>
-        <canvas class="chart" id="chart" width="800" height="220" aria-label="Price history"></canvas>
+        <div class="d-head"><div class="icon" aria-hidden="true">${catIcon(m.cat)}</div><div><div class="cat">${catName(m.cat)}</div><h1>${esc(m.title)}</h1>
+          <div class="meta"><span class="num">${money0(m.volume||0)} volume</span><span>·</span><span class="num">${m.trades||0} ${m.trades===1?'trade':'trades'}</span>${m.closesAt?`<span>·</span><span>Closes ${fmtDate(m.closesAt)}</span>`:''}<span>·</span>${statusTag(m)}</div></div></div>
+        <div class="hero"><span class="v num">${pct(cur)}</span><span style="color:var(--ink-2);font-weight:600">${bin?'Yes':esc(m.outcomes[heroIdx])}</span><span class="d num ${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(Math.round(d*100))} pts since open</span></div>
+        <canvas class="chart" id="chart" width="800" height="210" aria-label="Price history"></canvas>
         <div class="legend" id="legend"></div>
         <div class="outs">${outs}</div>
       </div>
@@ -390,105 +627,245 @@ function viewMarket(id){
     <div>${tradePanel(m,p,myPos)}</div>
   </div>`;
 }
+function selectOutcome(i,side){
+  S.sel.out=i;
+  if(side)S.sel.side=side;
+  S.sel.amt='';
+  render();
+}
+function tradeSummaryHtml(m,p,me,myPos){
+  const i=S.sel.out,side=S.sel.side,bin=isBinary(m);
+  const held=(myPos&&myPos.shares&&myPos.shares[i])||0;
+  const rawAmt=Math.max(0,parseFloat(S.sel.amt)||0);
+  if(side==='buy'){
+    const over=rawAmt>me.cash+0.005;
+    const A=Math.min(rawAmt,me.cash);
+    const n=A>0?sharesForCost(m.q,m.b,i,A):0;
+    const avg=n>0?A/n:p[i];
+    const roi=n>0&&A>0?'+'+Math.round((n/A-1)*100)+'%':'-';
+    return`<div class="kv"><span>Avg price</span><b class="num">${cents(avg)}</b></div>
+      <div class="kv"><span>Shares</span><b class="num">${n.toFixed(2)}</b></div>
+      <div class="kv big"><span>Payout if ${bin?(i===0?'Yes':'No'):'it hits'}</span><b class="num">${money(n)} <span style="font-size:12px;color:var(--ink-2);font-weight:500">(${roi})</span></b></div>
+      ${over?`<div class="warn-inline">Exceeds available cash (${money(me.cash)}).</div>`:''}`;
+  }else{
+    const over=rawAmt>held+0.01;
+    const n=Math.min(rawAmt,held);
+    const proceeds=n>0?Math.max(0,-costOfShares(m.q,m.b,i,-n)):0;
+    return`<div class="kv"><span>Avg price</span><b class="num">${cents(n>0?proceeds/n:p[i])}</b></div>
+      <div class="kv big"><span>You receive</span><b class="num">${money(proceeds)}</b></div>
+      ${over?`<div class="warn-inline">Exceeds held shares (${held.toFixed(2)}).</div>`:''}`;
+  }
+}
 function tradePanel(m,p,myPos){
   const i=S.sel.out,side=S.sel.side,bin=isBinary(m);const me=myPlayer();
-  if(!tradable(m)){return`<div class="panel trade"><h3 class="t">${m.status==='resolved'?'Resolved':'Trading closed'}</h3><div class="hint">${m.status==='resolved'?`Winning outcome: <b style="color:var(--text)">${esc(m.outcomes[m.winner])}</b>. Winning shares paid $1.00 each.`:'This market is closed. Waiting on the commissioner to resolve it.'}</div>${myPosHtml(m,p,myPos)}</div>`}
-  if(!me)return`<div class="panel trade"><h3 class="t">Trade</h3><div class="hint">${S.mode==='supabase'&&!S.session?'Sign in to bet.':S.canWrite?'Pick a handle to start betting.':'Read-only access. Ask the commissioner for Contributor access to trade.'}</div>${S.mode==='supabase'&&!S.session?`<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="S.modal={type:'auth',tab:'in'};renderModal()">Sign in</button>`:''}</div>`;
-  const held=myPos&&myPos.shares&&myPos.shares[i]||0;
-  const amt=Math.max(0,parseFloat(S.sel.amt)||0);
-  let summary='';
-  if(side==='buy'){const A=Math.min(amt,me.cash);const n=A>0?sharesForCost(m.q,m.b,i,A):0;const avg=n>0?A/n:p[i];
-    summary=`<div class="kv"><span>Avg price</span><b class="num">${cents(avg)}</b></div><div class="kv"><span>Shares</span><b class="num">${n.toFixed(2)}</b></div><div class="kv big"><span>Payout if ${bin?(i===0?'Yes':'No'):'it hits'}</span><b class="num">${money(n)} <span style="font-size:12px;color:var(--muted);font-weight:500">(${n>0?'+'+Math.round((n/A-1)*100)+'%':'—'})</span></b></div>`;
-  }else{const n=Math.min(amt,held);const proceeds=n>0?-costOfShares(m.q,m.b,i,-n):0;
-    summary=`<div class="kv"><span>Avg price</span><b class="num">${cents(n>0?proceeds/n:p[i])}</b></div><div class="kv big"><span>You receive</span><b class="num">${money(proceeds)}</b></div>`}
+  if(!tradable(m)){return`<div class="panel trade"><h3 class="t">${m.status==='resolved'?'Resolved':'Trading closed'}</h3><div class="hint">${m.status==='resolved'?`Winning outcome: <b style="color:var(--ink)">${esc(m.outcomes[m.winner])}</b>. Winning shares paid $1.00 each.`:'This market is closed. Waiting on the commissioner to resolve it.'}</div>${myPosHtml(m,p,myPos)}</div>`}
+  if(!me)return`<div class="panel trade"><h3 class="t">Trade</h3><div class="hint">${S.mode==='supabase'&&!S.session?'Sign in to bet.':S.canWrite?'Pick a handle to start betting.':'Read-only access. Ask the commissioner for Contributor access to trade.'}</div>${S.mode==='supabase'&&!S.session?`<button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="S.modal={type:'auth',tab:'in'};renderModal()">Sign in</button>`:''}</div>`;
+  const held=(myPos&&myPos.shares&&myPos.shares[i])||0;
+  const maxCash=floorCents(me.cash);
   return`<div class="panel trade">
-    <div class="seg"><button class="${side==='buy'?'on':''}" onclick="S.sel.side='buy';S.sel.amt='';render()">Buy</button><button class="${side==='sell'?'on':''}" ${held>0.005?'':'disabled'} onclick="S.sel.side='sell';S.sel.amt='';render()">Sell</button></div>
-    ${bin?`<div class="yn" style="margin-top:14px"><button class="btn btn-yes ${i===0?'solid':''}" onclick="S.sel.out=0;render()">Yes <span class="num">${cents(p[0])}</span></button><button class="btn btn-no ${i===1?'solid':''}" onclick="S.sel.out=1;render()">No <span class="num">${cents(p[1])}</span></button></div>`
-      :`<div class="field"><label>Outcome</label><select onchange="S.sel.out=+this.value;render()">${m.outcomes.map((o,k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(o)} · ${cents(p[k])}</option>`).join('')}</select></div>`}
-    <div class="field"><label>${side==='buy'?'Amount':'Shares to sell'} <span style="float:right">${side==='buy'?'Cash '+money(me.cash):'Held '+held.toFixed(2)}</span></label>
-      <div class="amt">${side==='buy'?'<span>$</span>':''}<input id="amt" type="number" min="0" step="1" placeholder="0" value="${esc(S.sel.amt||'')}" oninput="S.sel.amt=this.value;updateSummary()"></div>
-      <div class="quick">${side==='buy'?['10','25','50','100'].map(v=>`<button onclick="bump(${v})">+$${v}</button>`).join('')+`<button onclick="setAmt(${me.cash.toFixed(2)})">Max</button>`:['25','50','75','100'].map(v=>`<button onclick="setAmt(${(held*v/100).toFixed(2)})">${v}%</button>`).join('')}</div></div>
-    <div id="summary" style="margin-top:12px">${summary}</div>
-    <button class="btn ${side==='buy'?(bin&&i===1?'btn-no solid':'btn-yes solid'):'btn-ghost'}" style="width:100%;margin-top:12px;padding:13px" onclick="submitTrade('${m.id}')">${side==='buy'?`Buy ${bin?(i===0?'Yes':'No'):esc(m.outcomes[i])}`:'Sell shares'}</button>
+    <div class="seg"><button type="button" class="${side==='buy'?'on':''}" onclick="S.sel.side='buy';S.sel.amt='';render()">Buy</button><button type="button" class="${side==='sell'?'on':''}" ${held>=0.005?'':'disabled'} onclick="S.sel.side='sell';S.sel.amt='';render()">Sell</button></div>
+    ${bin?`<div class="yn" style="margin-top:12px"><button type="button" class="btn btn-yes ${i===0?'solid':''}" onclick="selectOutcome(0)">Yes <span class="num">${cents(p[0])}</span></button><button type="button" class="btn btn-no ${i===1?'solid':''}" onclick="selectOutcome(1)">No <span class="num">${cents(p[1])}</span></button></div>`
+      :`<div class="field"><label>Outcome</label><select onchange="selectOutcome(+this.value)">${m.outcomes.map((o,k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(o)} · ${cents(p[k])}</option>`).join('')}</select></div>`}
+    <div class="field"><label><span>${side==='buy'?'Amount':'Shares to sell'}</span><span class="num">${side==='buy'?'Cash '+money(me.cash):'Held '+held.toFixed(2)}</span></label>
+      <div class="amt">${side==='buy'?'<span>$</span>':''}<input id="amt" type="number" min="0" step="any" inputmode="decimal" placeholder="0" value="${esc(S.sel.amt||'')}" oninput="S.sel.amt=this.value;updateSummary()" onkeydown="if(event.key==='Enter')submitTrade('${esc(m.id)}')"></div>
+      <div class="quick">${side==='buy'?['10','25','50','100'].map(v=>`<button type="button" onclick="bump(${v})">+$${v}</button>`).join('')+`<button type="button" onclick="setAmt(${maxCash.toFixed(2)})">Max</button>`:['25','50','75'].map(v=>`<button type="button" onclick="setAmt(${floorCents(held*v/100).toFixed(2)})">${v}%</button>`).join('')+`<button type="button" onclick="setAmt(${held.toFixed(4)})">100%</button>`}</div></div>
+    <div id="summary" style="margin-top:10px">${tradeSummaryHtml(m,p,me,myPos)}</div>
+    <button type="button" id="trade-btn" class="btn ${side==='buy'?(bin&&i===1?'btn-no solid':'btn-yes solid'):'btn-primary'}" style="width:100%;margin-top:10px;padding:11px" ${S.busy?'disabled':''} onclick="submitTrade('${esc(m.id)}')">${S.busy?'Placing...':(side==='buy'?`Buy ${bin?(i===0?'Yes':'No'):esc(m.outcomes[i])}`:'Sell shares')}</button>
     <div class="msg" id="msg"></div>
     ${myPosHtml(m,p,myPos)}
   </div>`;
 }
-function myPosHtml(m,p,myPos){if(!myPos||!myPos.shares)return'';const rows=Object.entries(myPos.shares).filter(([,n])=>n>0.005);if(!rows.length)return'';
-  return`<div class="pos"><b style="color:var(--text)">Your position</b>${rows.map(([i,n])=>{const v=m.status==='resolved'?(m.winner==i?n:0):n*p[i];const cost=(myPos.cost&&myPos.cost[i])||0;return`<div class="kv"><span>${esc(m.outcomes[i])} · ${n.toFixed(1)} sh</span><b class="num">${money(v)} <span class="${v-cost>=0?'up':'down'}">${v-cost>=0?'+':''}${money(v-cost)}</span></b></div>`}).join('')}</div>`}
-function bump(v){const cur=parseFloat(S.sel.amt)||0;setAmt(cur+v)}
-function setAmt(v){S.sel.amt=String(Math.round(v*100)/100);const el=$('#amt');if(el)el.value=S.sel.amt;updateSummary()}
-function updateSummary(){const r=route();const m=S.markets[r.id];if(!m)return;const p=mPrices(m);const el=$('#summary');if(!el)return;
-  // re-render only the summary block by rebuilding the trade panel's summary portion
-  const tmp=document.createElement('div');tmp.innerHTML=tradePanel(m,p,S.me?S.positions[posId(S.me,m.id)]:null);const ns=tmp.querySelector('#summary');if(ns)el.innerHTML=ns.innerHTML}
-
-async function submitTrade(mid){
-  const msg=$('#msg');const me=myPlayer();if(!me){return}
-  const i=S.sel.out,side=S.sel.side;let amt=Math.round((parseFloat(S.sel.amt)||0)*100)/100;
-  if(amt<=0){msg.textContent='Enter an amount.';msg.className='msg err';return}
-  msg.textContent='Placing…';msg.className='msg';
-  try{
-    const m=await api.get('markets/'+mid);if(!m||!tradable(m))throw new Error('Market is not open for trading.');
-    const pos=(await api.get('positions/'+posId(S.me,mid)))||{uid:S.me,marketId:mid,shares:{},cost:{}};
-    const pl=await api.get('players/'+S.me);if(!pl)throw new Error('Player not found.');
-    const q=m.q.slice();let n,cash,price;
-    if(side==='buy'){if(amt>pl.cash+1e-9)throw new Error('Not enough cash. You have '+money(pl.cash)+'.');n=sharesForCost(q,m.b,i,amt);price=amt/n;q[i]+=n;cash=-amt;
-      pos.shares[i]=(pos.shares[i]||0)+n;pos.cost[i]=(pos.cost[i]||0)+amt;}
-    else{const held=pos.shares[i]||0;if(amt>held+1e-6)throw new Error('You only hold '+held.toFixed(2)+' shares.');n=amt;const proceeds=Math.round(-costOfShares(q,m.b,i,-n)*100)/100;price=proceeds/n;q[i]-=n;cash=proceeds;
-      const frac=n/held;pos.cost[i]=(pos.cost[i]||0)*(1-frac);pos.shares[i]=held-n;if(pos.shares[i]<0.005){pos.shares[i]=0;pos.cost[i]=0}amt=proceeds;}
-    const newP=prices(q,m.b);const hist=(m.history||[]).slice(-299);hist.push({t:Date.now(),p:newP});
-    await api.update('markets/'+mid,{q,history:hist,volume:Math.round(((m.volume||0)+Math.abs(amt))*100)/100,trades:(m.trades||0)+1});
-    await api.set('positions/'+posId(S.me,mid),pos);
-    await api.update('players/'+S.me,{cash:Math.round((pl.cash+cash)*100)/100});
-    const t={id:uid(),t:Date.now(),uid:S.me,handle:pl.handle||'',marketId:mid,title:m.title,outcome:m.outcomes[i],outIdx:i,side,shares:Math.round(n*100)/100,amount:Math.abs(amt),price:Math.round(price*100)/100};
-    await api.set('trades/'+t.id,t);
-    S.sel.amt='';toast(side==='buy'?`Bought ${n.toFixed(1)} ${m.outcomes[i]} shares at ${cents(price)}`:`Sold ${n.toFixed(1)} shares for ${money(amt)}`);render();
-  }catch(e){const el=$('#msg');if(el){el.textContent=e.message||'Trade failed.';el.className='msg err'}}
+function myPosHtml(m,p,myPos){if(!myPos||!myPos.shares)return'';const rows=Object.entries(myPos.shares).filter(([,n])=>n>=0.005);if(!rows.length)return'';
+  return`<div class="pos"><b style="color:var(--ink)">Your position</b>${rows.map(([i,n])=>{const v=m.status==='resolved'?(m.winner==i?n:0):n*p[i];const cost=(myPos.cost&&myPos.cost[i])||0;const pnl=v-cost;return`<div class="kv"><span>${esc(m.outcomes[i])} · <span class="num">${n.toFixed(1)} sh</span></span><b class="num">${money(v)} <span class="${pnl>=0?'up':'down'}">${pnl>=0?'+':''}${money(pnl)}</span></b></div>`}).join('')}</div>`}
+function bump(v){const cur=parseFloat(S.sel.amt)||0;setAmt(Math.round((cur+v)*100)/100)}
+function setAmt(v){S.sel.amt=String(v);const el=$('#amt');if(el)el.value=S.sel.amt;updateSummary()}
+function updateSummary(){
+  const r=route();const m=S.markets[r.id];const me=myPlayer();if(!m||!me)return;
+  const el=$('#summary');if(!el)return;
+  el.innerHTML=tradeSummaryHtml(m,mPrices(m),me,S.me?S.positions[posId(S.me,m.id)]:null);
 }
 
-/* ---------- chart (single-hue ramp, labels on every line) ---------- */
+async function submitTrade(mid){
+  if(S.busy)return;
+  const msg=$('#msg');const me=myPlayer();if(!me)return;
+  const i=S.sel.out,side=S.sel.side;
+  const rawAmt=parseFloat(S.sel.amt)||0;
+  let amt=side==='buy'?Math.round(rawAmt*100)/100:rawAmt;
+  if(amt<=0){if(msg){msg.textContent='Enter an amount.';msg.className='msg err'}return}
+  S.busy=true;
+  const btn=$('#trade-btn');if(btn){btn.disabled=true;btn.textContent='Placing...'}
+  if(msg){msg.textContent='Placing...';msg.className='msg'}
+  try{
+    if(S.sb){
+      const{data,error}=await S.sb.rpc('rtgs_trade',{p_market_id:mid,p_outcome_idx:i,p_side:side,p_amount:amt});
+      if(error)throw new Error(sbErr(error));
+      if(data){
+        if(data.market)applyLocal('markets/'+mid,data.market,'set');
+        if(data.position)applyLocal('positions/'+posId(S.me,mid),data.position,'set');
+        if(data.player)applyLocal('players/'+S.me,data.player,'set');
+        if(data.trade)applyLocal('trades/'+data.trade.id,data.trade,'set');
+      }
+      const n=Number(data&&data.shares)||0;
+      const price=Number(data&&data.price)||0;
+      const tAmt=Number(data&&data.amount)||0;
+      const outName=(data&&data.market&&data.market.outcomes&&data.market.outcomes[i])||(S.markets[mid]&&S.markets[mid].outcomes[i])||'';
+      S.sel.amt='';
+      toast(side==='buy'?`Bought ${n.toFixed(1)} ${outName} shares at ${cents(price)}`:`Sold ${n.toFixed(1)} shares for ${money(tAmt)}`);
+    }else{
+      const m=await api.get('markets/'+mid);if(!m||!tradable(m))throw new Error('Market is not open for trading.');
+      const pos=(await api.get('positions/'+posId(S.me,mid)))||{uid:S.me,marketId:mid,shares:{},cost:{}};
+      if(!pos.shares)pos.shares={};if(!pos.cost)pos.cost={};
+      const pl=await api.get('players/'+S.me);if(!pl)throw new Error('Player not found.');
+      const q=m.q.slice();let n,cash,price;
+      if(side==='buy'){
+        if(amt>pl.cash&&amt<=pl.cash+0.01)amt=floorCents(pl.cash);
+        if(amt<0.01)throw new Error('Minimum bet is $0.01.');
+        if(amt>pl.cash+1e-9)throw new Error('Not enough cash. You have '+money(pl.cash)+'.');
+        n=sharesForCost(q,m.b,i,amt);
+        if(!Number.isFinite(n)||n<=0)throw new Error('Could not price trade.');
+        price=amt/n;q[i]+=n;cash=-amt;
+        pos.shares[i]=(pos.shares[i]||0)+n;pos.cost[i]=(pos.cost[i]||0)+amt;
+      }else{
+        const held=pos.shares[i]||0;
+        if(held<0.005)throw new Error('You do not hold shares in this outcome.');
+        if(amt>=held-0.005&&amt<=held+0.01)n=held;
+        else if(amt>held+1e-6)throw new Error('You only hold '+held.toFixed(2)+' shares.');
+        else n=amt;
+        const proceeds=Math.max(0,Math.round(-costOfShares(q,m.b,i,-n)*100)/100);
+        price=n>0?proceeds/n:0;q[i]-=n;cash=proceeds;
+        const frac=Math.min(1,n/held);
+        pos.cost[i]=(pos.cost[i]||0)*(1-frac);
+        pos.shares[i]=held-n;
+        if(pos.shares[i]<0.005){pos.shares[i]=0;pos.cost[i]=0}
+        amt=proceeds;
+      }
+      const newP=prices(q,m.b);
+      const hist=(m.history||[]).slice(-299);hist.push({t:Date.now(),p:newP});
+      await api.update('markets/'+mid,{q,history:hist,volume:Math.round(((m.volume||0)+Math.abs(amt))*100)/100,trades:(m.trades||0)+1},true);
+      await api.set('positions/'+posId(S.me,mid),pos,true);
+      await api.update('players/'+S.me,{cash:Math.max(0,Math.round((pl.cash+cash)*100)/100)},true);
+      const t={id:uid(),t:Date.now(),uid:S.me,handle:pl.handle||'',marketId:mid,title:m.title,outcome:m.outcomes[i],outIdx:i,side,shares:Math.round(n*100)/100,amount:Math.abs(amt),price:Math.round(price*10000)/10000};
+      await api.set('trades/'+t.id,t,true);
+      S.sel.amt='';
+      toast(side==='buy'?`Bought ${n.toFixed(1)} ${m.outcomes[i]} shares at ${cents(price)}`:`Sold ${n.toFixed(1)} shares for ${money(amt)}`);
+    }
+  }catch(e){
+    S.busy=false;
+    render();
+    const el=$('#msg');if(el){el.textContent=e.message||'Trade failed.';el.className='msg err'}
+    return;
+  }
+  S.busy=false;
+  render();
+}
+
+/* ---------- chart (ScratchPath single-color pine ramp + dash styles for colorblind legibility) ---------- */
 function drawChart(id){
   const m=S.markets[id];const c=$('#chart');if(!m||!c)return;
-  const dpr=window.devicePixelRatio||1;const W=c.clientWidth||800,H=220;c.width=W*dpr;c.height=H*dpr;const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
-  const h=(m.history||[]).slice();if(h.length===1)h.push({t:Date.now(),p:h[0].p});if(h.length<2){h.push({t:Date.now()-1,p:mPrices(m)},{t:Date.now(),p:mPrices(m)})}
+  const dark=getTheme()==='dark';
+  const dpr=window.devicePixelRatio||1;const W=c.clientWidth||800,H=210;
+  c.width=W*dpr;c.height=H*dpr;const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
+  const h=(m.history||[]).slice();
+  if(h.length===1)h.push({t:Math.max(Date.now(),h[0].t+1000),p:h[0].p});
+  if(h.length<2){const now=Date.now();h.push({t:now-60000,p:mPrices(m)},{t:now,p:mPrices(m)})}
   const bin=isBinary(m);const p=mPrices(m);
-  const series=bin?[0]:p.map((x,i)=>i).sort((a,b)=>p[b]-p[a]).slice(0,4);
-  const ramp=['#4f8ef7','#8db6fa','#c5d9fc','#2f5fb3'];
-  const padL=8,padR=44,padT=10,padB=22;const t0=h[0].t,t1=h[h.length-1].t||t0+1;
-  const X=t=>padL+(t-t0)/Math.max(1,t1-t0)*(W-padL-padR);const Y=v=>padT+(1-v)*(H-padT-padB);
-  ctx.clearRect(0,0,W,H);ctx.strokeStyle='rgba(140,155,176,.18)';ctx.lineWidth=1;ctx.font='11px Figtree, sans-serif';ctx.fillStyle='#5e6c80';ctx.textAlign='right';
-  [0,.25,.5,.75,1].forEach(v=>{ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(W-padR,Y(v));ctx.stroke();ctx.fillText(Math.round(v*100)+'%',W-6,Y(v)+4)});
-  ctx.textAlign='left';ctx.fillText(fmtDate(t0),padL,H-6);ctx.textAlign='center';ctx.fillText('now',W-padR,H-6);
-  series.forEach((si,k)=>{const col=ramp[k%ramp.length];ctx.strokeStyle=col;ctx.lineWidth=k===0?2.5:1.75;ctx.beginPath();
-    h.forEach((pt,j)=>{const x=X(pt.t),y=Y(pt.p[si]??0);j?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
-    if(k===0){const g=ctx.createLinearGradient(0,padT,0,H-padB);g.addColorStop(0,'rgba(79,142,247,.25)');g.addColorStop(1,'rgba(79,142,247,0)');ctx.lineTo(X(t1),Y(0));ctx.lineTo(X(t0),Y(0));ctx.closePath();ctx.fillStyle=g;ctx.fill()}
-    const last=h[h.length-1];ctx.fillStyle=col;ctx.beginPath();ctx.arc(X(last.t),Y(last.p[si]??0),3.5,0,Math.PI*2);ctx.fill();});
-  $('#legend').innerHTML=series.map((si,k)=>`<span><i style="background:${ramp[k%ramp.length]}"></i>${esc(m.outcomes[si])} <b class="num">${pct(p[si])}</b></span>`).join('');
+  let series=bin?[0]:p.map((x,i)=>i).sort((a,b)=>p[b]-p[a]).slice(0,4);
+  if(!bin&&S.sel.out!=null&&!series.includes(S.sel.out)){
+    series=series.slice(0,3).concat([S.sel.out]);
+  }
+  const ramp=dark?['#89BAA5','#5F8F7B','#4B6E5E','#354D42']:['#28473B','#4D7565','#7BA393','#B0C9BE'];
+  const dashes=[[],[6,4],[2,3],[8,3,2,3]];
+  const gridCol=dark?'rgba(176,188,181,0.14)':'rgba(27,36,32,0.10)';
+  const labelCol=dark?'#8A9890':'#5E6B64';
+  const fillTop=dark?'rgba(137,186,165,0.22)':'rgba(40,71,59,0.16)';
+  const fillBot=dark?'rgba(137,186,165,0)':'rgba(40,71,59,0)';
+
+  const padL=8,padR=42,padT=10,padB=22;
+  const t0=h[0].t,t1=h[h.length-1].t;
+  const flatTime=t1<=t0;
+  const X=(pt,idx)=>flatTime?(padL+(idx/Math.max(1,h.length-1))*(W-padL-padR)):(padL+(pt.t-t0)/(t1-t0)*(W-padL-padR));
+  const Y=v=>padT+(1-Math.max(0,Math.min(1,v)))*(H-padT-padB);
+
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle=gridCol;ctx.lineWidth=1;ctx.setLineDash([]);
+  ctx.font='11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillStyle=labelCol;ctx.textAlign='right';
+  [0,.25,.5,.75,1].forEach(v=>{
+    ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(W-padR,Y(v));ctx.stroke();
+    ctx.fillText(Math.round(v*100)+'%',W-4,Y(v)+4);
+  });
+  ctx.textAlign='left';ctx.fillText(fmtDate(t0),padL,H-5);
+  ctx.textAlign='center';ctx.fillText('now',W-padR,H-5);
+
+  series.forEach((si,k)=>{
+    const col=ramp[k%ramp.length];
+    ctx.strokeStyle=col;ctx.lineWidth=k===0?2.5:1.75;ctx.setLineDash(dashes[k%dashes.length]);
+    ctx.beginPath();
+    h.forEach((pt,j)=>{const x=X(pt,j),y=Y(pt.p[si]??0);j?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+    ctx.stroke();
+    if(k===0){
+      ctx.setLineDash([]);
+      const g=ctx.createLinearGradient(0,padT,0,H-padB);
+      g.addColorStop(0,fillTop);g.addColorStop(1,fillBot);
+      ctx.lineTo(X(h[h.length-1],h.length-1),Y(0));
+      ctx.lineTo(X(h[0],0),Y(0));
+      ctx.closePath();ctx.fillStyle=g;ctx.fill();
+    }
+    const last=h[h.length-1];
+    ctx.setLineDash([]);ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(X(last,h.length-1),Y(last.p[si]??0),3.5,0,Math.PI*2);ctx.fill();
+  });
+
+  const lg=$('#legend');
+  if(lg)lg.innerHTML=series.map((si,k)=>`<span><i style="background:${ramp[k%ramp.length]}"></i>${esc(m.outcomes[si])} <b class="num">${pct(p[si])}</b></span>`).join('');
 }
 
 /* ---------- portfolio ---------- */
 function viewPortfolio(){
-  const me=myPlayer();if(!me)return`<div class="empty">${S.mode==='supabase'&&!S.session?'Sign in to get your $1,000 bankroll.':S.canWrite?'Pick a handle to get your $1,000 bankroll.':'Read-only access. No portfolio.'}</div>`;
-  const nw=netWorth(S.me);const rows=[];
-  for(const ps of Object.values(S.positions)){if(ps.uid!==S.me)continue;const m=S.markets[ps.marketId];if(!m)continue;const pr=mPrices(m);
-    for(const[i,n]of Object.entries(ps.shares||{})){if(n<0.005)continue;const cost=(ps.cost&&ps.cost[i])||0;const resolved=m.status==='resolved';const val=resolved?(m.winner==i?n:0):n*pr[i];rows.push({m,i:+i,n,cost,val,resolved,settled:ps.settled})}}
+  const me=myPlayer();
+  if(!me)return`<div class="empty">${S.mode==='supabase'&&!S.session?'Sign in to get your $1,000 bankroll.':S.canWrite?'Pick a handle to get your $1,000 bankroll.':'Read-only access. No portfolio.'}</div>`;
+  const nw=netWorth(S.me);const basis=playerBasis(me);const seasonPnl=nw-basis;
+  const rows=[];
+  for(const ps of Object.values(S.positions)){
+    if(ps.uid!==S.me)continue;
+    const m=S.markets[ps.marketId];if(!m)continue;
+    const pr=mPrices(m);
+    for(const[i,n]of Object.entries(ps.shares||{})){
+      if(n<0.005)continue;
+      const cost=(ps.cost&&ps.cost[i])||0;
+      const resolved=m.status==='resolved';
+      const val=resolved?(m.winner==i?n:0):n*pr[i];
+      rows.push({m,i:+i,n,cost,val,resolved,settled:ps.settled});
+    }
+  }
   rows.sort((a,b)=>(a.settled?1:0)-(b.settled?1:0)||b.val-a.val);
   const open=rows.filter(r=>!r.settled).reduce((s,r)=>s+r.val,0);
-  return`<div class="stats"><div class="stat"><div class="l">Portfolio</div><div class="v num">${money(nw)}</div></div><div class="stat"><div class="l">Cash</div><div class="v num">${money(me.cash)}</div></div><div class="stat"><div class="l">In positions</div><div class="v num">${money(open)}</div></div><div class="stat"><div class="l">Season P&amp;L</div><div class="v num ${nw-START_CASH>=0?'up':'down'}">${nw-START_CASH>=0?'+':''}${money(nw-START_CASH)}</div></div></div>
+  return`<div class="stats">
+    <div class="stat"><div class="l">Portfolio</div><div class="v num">${money(nw)}</div></div>
+    <div class="stat"><div class="l">Cash</div><div class="v num">${money(me.cash)}</div></div>
+    <div class="stat"><div class="l">In positions</div><div class="v num">${money(open)}</div></div>
+    <div class="stat"><div class="l">Season P&amp;L</div><div class="v num ${seasonPnl>=0?'up':'down'}">${seasonPnl>=0?'▲ +':'▼ '}${money(seasonPnl)}</div></div>
+  </div>
   <div class="panel tblwrap"><h3 class="t">Positions</h3>${rows.length?`<table><thead><tr><th>Market</th><th>Outcome</th><th class="r">Shares</th><th class="r">Avg</th><th class="r">Now</th><th class="r">Value</th><th class="r">P&amp;L</th><th></th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td><a href="#m-${r.m.id}" style="color:var(--text);font-weight:600">${esc(r.m.title)}</a>${r.settled?' <span class="tag resolved">settled</span>':''}</td><td>${esc(r.m.outcomes[r.i])}</td><td class="r num">${r.n.toFixed(1)}</td><td class="r num">${cents(r.n?r.cost/r.n:0)}</td><td class="r num">${r.resolved?(r.m.winner==r.i?'$1.00':'$0.00'):cents(mPrices(r.m)[r.i])}</td><td class="r num">${money(r.val)}</td><td class="r num ${r.val-r.cost>=0?'up':'down'}">${r.val-r.cost>=0?'+':''}${money(r.val-r.cost)}</td><td class="r">${tradable(r.m)?`<button class="btn btn-ghost btn-sm" onclick="S.sel={out:${r.i},side:'sell'};location.hash='m-${r.m.id}'">Sell</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<div class="hint">No positions yet. Go find a market you have a strong, unjustified opinion about.</div>'}</div>`;
+    ${rows.map(r=>{const pnl=r.val-r.cost;return`<tr><td><a href="#m-${esc(r.m.id)}" style="color:var(--ink);font-weight:600">${esc(r.m.title)}</a>${r.settled?' <span class="tag resolved">✓ settled</span>':''}</td><td>${esc(r.m.outcomes[r.i])}</td><td class="r num">${r.n.toFixed(1)}</td><td class="r num">${cents(r.n?r.cost/r.n:0)}</td><td class="r num">${r.resolved?(r.m.winner==r.i?'$1.00':'$0.00'):cents(mPrices(r.m)[r.i])}</td><td class="r num">${money(r.val)}</td><td class="r num ${pnl>=0?'up':'down'}">${pnl>=0?'+':''}${money(pnl)}</td><td class="r">${tradable(r.m)?`<button type="button" class="btn btn-ghost btn-sm" onclick="openTrade('${esc(r.m.id)}',${r.i},'sell')">Sell</button>`:''}</td></tr>`}).join('')}</tbody></table>`:'<div class="hint">No positions yet. Go find a market you have a strong, unjustified opinion about.</div>'}</div>`;
 }
 
 /* ---------- leaderboard ---------- */
 function viewLeaderboard(){
-  const rows=Object.keys(S.players).map(pid=>{const nw=netWorth(pid);return{pid,nw,cash:S.players[pid].cash,pos:nw-S.players[pid].cash}}).sort((a,b)=>b.nw-a.nw);
+  const rows=Object.keys(S.players).map(pid=>{
+    const p=S.players[pid];const nw=netWorth(pid);const basis=playerBasis(p);
+    return{pid,nw,cash:p.cash,pos:nw-p.cash,pnl:nw-basis};
+  }).sort((a,b)=>b.nw-a.nw);
   return`<div class="panel tblwrap"><h3 class="t">Leaderboard · everyone starts with ${money0(START_CASH)}</h3>${rows.length?`<table><thead><tr><th>#</th><th>Bettor</th><th class="r">Portfolio</th><th class="r">Cash</th><th class="r">In positions</th><th class="r">P&amp;L</th></tr></thead><tbody>
-    ${rows.map((r,k)=>`<tr><td><span class="rank ${k===0?'r1':''}">${k+1}</span></td><td style="font-weight:600">${esc(handleOf(r.pid))}${r.pid===S.me?' <span class="tag">you</span>':''}</td><td class="r num">${money(r.nw)}</td><td class="r num">${money(r.cash)}</td><td class="r num">${money(r.pos)}</td><td class="r num ${r.nw-START_CASH>=0?'up':'down'}">${r.nw-START_CASH>=0?'+':''}${money(r.nw-START_CASH)}</td></tr>`).join('')}</tbody></table>`:'<div class="hint">Nobody has joined yet.</div>'}</div>`;
+    ${rows.map((r,k)=>`<tr><td><span class="rank ${k===0?'r1':''}">${k+1}</span></td><td style="font-weight:600">${esc(handleOf(r.pid))}${r.pid===S.me?' <span class="tag live">you</span>':''}</td><td class="r num">${money(r.nw)}</td><td class="r num">${money(r.cash)}</td><td class="r num">${money(r.pos)}</td><td class="r num ${r.pnl>=0?'up':'down'}">${r.pnl>=0?'+':''}${money(r.pnl)}</td></tr>`).join('')}</tbody></table>`:'<div class="hint">Nobody has joined yet.</div>'}</div>`;
 }
 
 /* ---------- activity ---------- */
-function tradeHtml(t){const h=t.handle||handleOf(t.uid);const side=t.side==='sell'?'side-sell':(t.outIdx===1&&t.outcome==='No'?'side-no':'side-yes');
-  return`<div class="it"><div class="av">${esc(h.slice(0,2).toUpperCase())}</div><div><b>${esc(h)}</b> <span class="${side}">${t.side==='sell'?'sold':'bought'}</span> <span class="num">${t.shares}</span> <b>${esc(t.outcome)}</b> at <span class="num">${cents(t.price)}</span> <span style="color:var(--muted)">(${money(t.amount)})</span><div class="hint"><a href="#m-${t.marketId}">${esc(t.title)}</a></div></div><span class="t">${ago(t.t)}</span></div>`}
+function tradeHtml(t){
+  const h=t.handle||handleOf(t.uid);
+  const side=t.side==='sell'?'side-sell':(t.outIdx===1&&t.outcome==='No'?'side-no':'side-yes');
+  return`<div class="it"><div class="av">${esc(h.slice(0,2).toUpperCase())}</div><div><b>${esc(h)}</b> <span class="${side}">${t.side==='sell'?'sold':'bought'}</span> <span class="num">${t.shares}</span> <b>${esc(t.outcome)}</b> at <span class="num">${cents(t.price)}</span> <span style="color:var(--ink-2)">(${money(t.amount)})</span><div class="hint"><a href="#m-${esc(t.marketId)}">${esc(t.title)}</a></div></div><span class="t">${ago(t.t)}</span></div>`;
+}
 function viewActivity(){const list=S.trades.slice(0,60);return`<div class="panel feed"><h3 class="t">Activity</h3>${list.length?list.map(tradeHtml).join(''):'<div class="hint">No trades yet.</div>'}</div>`}
 
 /* ---------- admin ---------- */
@@ -501,7 +878,7 @@ function viewAdmin(){
       <div class="panel"><h3 class="t">League</h3>
         <div class="field"><label>Season name</label><input id="a-season" value="${esc(cfg.seasonName||'')}"></div>
         <div class="field"><label>Teams (one per line: Team name: Player, Player, Player, Player)</label><textarea id="a-teams" rows="6">${esc(teamsTxt)}</textarea><div class="hint">Changing names here updates the team and player lists offered when you create a new market. Existing markets keep their outcome names; edit those below.</div></div>
-        <div class="row" style="margin-top:12px"><button class="btn btn-primary" onclick="saveLeague()">Save league</button></div></div>
+        <div class="row" style="margin-top:12px"><button type="button" class="btn btn-primary" ${S.busy?'disabled':''} onclick="saveLeague()">Save league</button></div></div>
       <div class="panel"><h3 class="t">New market</h3>
         <div class="field"><label>Question</label><input id="n-title" placeholder="Will anyone four-putt at the Month 3 event?"></div>
         <div class="row" style="margin-top:12px"><div class="field" style="margin:0;flex:1"><label>Category</label><select id="n-cat">${CATS.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}</select></div>
@@ -511,152 +888,367 @@ function viewAdmin(){
           <div class="field" style="margin:0;flex:1"><label>Liquidity</label><select id="n-b"><option value="150">Thin (prices move fast)</option><option value="250" selected>Normal</option><option value="400">Deep (prices move slow)</option></select></div></div>
         <div class="field"><label>Closes (optional)</label><input id="n-close" type="date"></div>
         <div class="field"><label>Rules</label><textarea id="n-rules" rows="3" placeholder="How this resolves. Who decides. What counts."></textarea></div>
-        <div class="row" style="margin-top:12px"><button class="btn btn-primary" onclick="createMarket()">Create market</button><span class="msg" id="n-msg"></span></div></div>
+        <div class="row" style="margin-top:12px"><button type="button" class="btn btn-primary" ${S.busy?'disabled':''} onclick="createMarket()">Create market</button><span class="msg" id="n-msg"></span></div></div>
     </div>
     <div>
       <div class="panel"><h3 class="t">Manage markets</h3>
-        ${ms.map(m=>`<div class="mrow"><span class="ttl">${esc(m.title)} ${statusTag(m)}</span>
-          ${m.status==='resolved'?`<button class="btn btn-ghost btn-sm" onclick="delMarket('${m.id}')">Delete</button>`:
-          `<select id="w-${m.id}"><option value="">Resolve as…</option>${m.outcomes.map((o,i)=>`<option value="${i}">${esc(o)}</option>`).join('')}</select>
-           <button class="btn btn-primary btn-sm" onclick="resolveMarket('${m.id}')">Resolve</button>
-           <button class="btn btn-ghost btn-sm" onclick="toggleClose('${m.id}')">${m.status==='open'?'Close':'Reopen'}</button>
-           <button class="btn btn-ghost btn-sm" onclick="editMarket('${m.id}')">Edit</button>
-           <button class="btn btn-danger btn-sm" onclick="cancelMarket('${m.id}')">Cancel &amp; refund</button>`}</div>`).join('')||'<div class="hint">No markets yet.</div>'}</div>
-      <div class="panel"><h3 class="t">Bettors</h3>${Object.keys(S.players).length?`<table><tbody>${Object.entries(S.players).map(([pid,p])=>`<tr><td style="font-weight:600">${esc(handleOf(pid))}</td><td class="r num">${money(p.cash)} cash</td><td class="r"><button class="btn btn-ghost btn-sm" onclick="grantCash('${pid}')">+$500</button></td></tr>`).join('')}</tbody></table>`:'<div class="hint">Nobody has joined yet.</div>'}</div>
-      ${Object.keys(S.markets).length?'':`<div class="panel"><h3 class="t">Starter markets</h3><div class="hint">The board is empty. Load the 20 starter markets built from the team list above.</div><div class="row" style="margin-top:10px"><button class="btn btn-primary" onclick="seedNow()">Load starter markets</button></div></div>`}
-      <div class="panel"><h3 class="t">Danger zone</h3><div class="hint">Reset wipes every market, position, trade and bankroll, then reloads the starter markets built from the current team list.</div><div class="row" style="margin-top:10px"><button class="btn btn-danger" onclick="confirmReset()">Reset season</button></div></div>
+        ${ms.map(m=>{const idEsc=esc(m.id);const isOpen=tradable(m);return`<div class="mrow"><span class="ttl">${esc(m.title)} ${statusTag(m)}</span>
+          ${m.status==='resolved'?`<button type="button" class="btn btn-ghost btn-sm" ${S.busy?'disabled':''} onclick="confirmDelete('${idEsc}')">Delete</button>`:
+          `<select id="w-${idEsc}"><option value="">Resolve as...</option>${m.outcomes.map((o,i)=>`<option value="${i}">${esc(o)}</option>`).join('')}</select>
+           <button type="button" class="btn btn-primary btn-sm" ${S.busy?'disabled':''} onclick="confirmResolve('${idEsc}')">Resolve</button>
+           <button type="button" class="btn btn-ghost btn-sm" ${S.busy?'disabled':''} onclick="toggleClose('${idEsc}')">${isOpen?'Close':'Reopen'}</button>
+           <button type="button" class="btn btn-ghost btn-sm" ${S.busy?'disabled':''} onclick="editMarket('${idEsc}')">Edit</button>
+           <button type="button" class="btn btn-danger btn-sm" ${S.busy?'disabled':''} onclick="confirmCancel('${idEsc}')">Cancel &amp; refund</button>`}</div>`}).join('')||'<div class="hint">No markets yet.</div>'}</div>
+      <div class="panel"><h3 class="t">Bettors</h3>${Object.keys(S.players).length?`<table><tbody>${Object.entries(S.players).map(([pid,p])=>`<tr><td style="font-weight:600">${esc(handleOf(pid))}</td><td class="r num">${money(p.cash)} cash</td><td class="r"><button type="button" class="btn btn-ghost btn-sm" ${S.busy?'disabled':''} onclick="grantCash('${esc(pid)}')">+$500</button></td></tr>`).join('')}</tbody></table>`:'<div class="hint">Nobody has joined yet.</div>'}</div>
+      ${Object.keys(S.markets).length?'':`<div class="panel"><h3 class="t">Starter markets</h3><div class="hint">The board is empty. Load the 20 starter markets built from the team list above.</div><div class="row" style="margin-top:10px"><button type="button" class="btn btn-primary" ${S.busy?'disabled':''} onclick="seedNow()">Load starter markets</button></div></div>`}
+      <div class="panel"><h3 class="t">Danger zone</h3><div class="hint">Reset wipes every market, position, trade and bankroll, then reloads the starter markets built from the current team list.</div><div class="row" style="margin-top:10px"><button type="button" class="btn btn-danger" ${S.busy?'disabled':''} onclick="confirmReset()">Reset season</button></div></div>
     </div></div>`;
 }
 function toggleOuts(){$('#n-outs-wrap').style.display=$('#n-type').value==='custom'?'block':'none'}
-function parseTeams(txt){return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const[name,rest='']=l.split(':');return{name:name.trim(),players:rest.split(',').map(s=>s.trim()).filter(Boolean)}}).filter(t=>t.name)}
-async function saveLeague(){const teams=parseTeams($('#a-teams').value);if(!teams.length){toast('Need at least one team.');return}
-  await api.set('config/league',{seasonName:$('#a-season').value.trim()||'RTGS Season',teams});toast('League saved')}
+function parseTeams(txt){
+  return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+    const idx=l.indexOf(':');
+    const name=(idx===-1?l:l.slice(0,idx)).trim();
+    const rest=idx===-1?'':l.slice(idx+1);
+    return{name,players:rest.split(',').map(s=>s.trim()).filter(Boolean)};
+  }).filter(t=>t.name);
+}
+async function runAdmin(fn){
+  if(S.busy)return;
+  S.busy=true;render();
+  try{await fn()}catch(e){toast(e.message||'Action failed.')}
+  finally{S.busy=false;render()}
+}
+async function saveLeague(){
+  const teams=parseTeams($('#a-teams').value);
+  if(!teams.length){toast('Need at least one team.');return}
+  const seasonName=$('#a-season').value.trim()||'RTGS Season';
+  await runAdmin(async()=>{await api.set('config/league',{seasonName,teams},true);toast('League saved')});
+}
 async function createMarket(){
   const cfg=S.config||DEFAULT_CONFIG;const title=$('#n-title').value.trim();const msg=$('#n-msg');
   if(!title){msg.textContent='Give it a question.';msg.className='msg err';return}
   const type=$('#n-type').value;let outcomes,probs;
   if(type==='yn'){outcomes=['Yes','No'];const y=Math.min(99,Math.max(1,+$('#n-prob').value||50))/100;probs=[y,1-y]}
-  else if(type==='teams'){outcomes=cfg.teams.map(t=>t.name)}else if(type==='players'){outcomes=cfg.teams.flatMap(t=>t.players)}
+  else if(type==='teams'){outcomes=cfg.teams.map(t=>t.name)}
+  else if(type==='players'){outcomes=cfg.teams.flatMap(t=>t.players)}
   else{outcomes=$('#n-outs').value.split('\n').map(s=>s.trim()).filter(Boolean)}
   if(outcomes.length<2){msg.textContent='Need at least two outcomes.';msg.className='msg err';return}
   if(!probs)probs=Array(outcomes.length).fill(1/outcomes.length);
   const b=+$('#n-b').value||250;const q=qFromProbs(probs,b);const cl=$('#n-close').value;
-  const m={id:uid(),title,cat:$('#n-cat').value,outcomes,b,q,status:'open',winner:null,createdAt:Date.now(),closesAt:cl?new Date(cl+'T23:59:00').getTime():null,rules:$('#n-rules').value.trim(),volume:0,trades:0,history:[{t:Date.now(),p:prices(q,b)}]};
-  await api.set('markets/'+m.id,m);toast('Market created');$('#n-title').value='';$('#n-rules').value='';
+  const cat=$('#n-cat').value;const rules=$('#n-rules').value.trim();
+  const m={id:uid(),title,cat,outcomes,b,q,status:'open',winner:null,createdAt:Date.now(),closesAt:cl?new Date(cl+'T23:59:00').getTime():null,rules,volume:0,trades:0,history:[{t:Date.now(),p:prices(q,b)}]};
+  await runAdmin(async()=>{await api.set('markets/'+m.id,m,true);toast('Market created')});
 }
-async function toggleClose(id){const m=S.markets[id];await api.update('markets/'+id,{status:m.status==='open'?'closed':'open'})}
-async function resolveMarket(id){
-  const sel=$('#w-'+id);const w=sel&&sel.value!==''?+sel.value:null;if(w==null){toast('Pick the winning outcome first.');return}
+async function toggleClose(id){
   const m=S.markets[id];if(!m)return;
-  await api.update('markets/'+id,{status:'resolved',winner:w,resolvedAt:Date.now()});
-  for(const ps of Object.values(S.positions)){if(ps.marketId!==id||ps.settled)continue;const win=(ps.shares&&ps.shares[w])||0;
-    if(win>0.005){const pl=await api.get('players/'+ps.uid);if(pl)await api.update('players/'+ps.uid,{cash:Math.round((pl.cash+win)*100)/100})}
-    await api.update('positions/'+posId(ps.uid,id),{settled:true})}
-  toast('Resolved: '+m.outcomes[w]+'. Winners paid.');
+  await runAdmin(async()=>{
+    if(tradable(m)){
+      await api.update('markets/'+id,{status:'closed'},true);
+      toast('Market closed');
+    }else{
+      const patch={status:'open'};
+      if(m.closesAt&&m.closesAt<Date.now())patch.closesAt=null;
+      await api.update('markets/'+id,patch,true);
+      toast('Market reopened');
+    }
+  });
 }
-async function cancelMarket(id){const m=S.markets[id];if(!m)return;
-  for(const ps of Object.values(S.positions)){if(ps.marketId!==id||ps.settled)continue;const refund=Object.values(ps.cost||{}).reduce((s,x)=>s+x,0);
-    if(refund>0){const pl=await api.get('players/'+ps.uid);if(pl)await api.update('players/'+ps.uid,{cash:Math.round((pl.cash+refund)*100)/100})}
-    await api.del('positions/'+posId(ps.uid,id))}
-  await api.del('markets/'+id);toast('Market cancelled, stakes refunded.')}
-async function delMarket(id){await api.del('markets/'+id);toast('Deleted')}
+function confirmResolve(id){
+  const m=S.markets[id];if(!m)return;
+  const sel=$('#w-'+id);const w=sel&&sel.value!==''?+sel.value:null;
+  if(w==null){toast('Pick the winning outcome first.');return}
+  S.modal={type:'confirm',title:'Resolve market?',body:`Resolve "${m.title}" as "${m.outcomes[w]}"? Winning shares pay $1.00 each immediately. There is no undo.`,cta:'Resolve & pay winners',danger:false,action:()=>resolveMarket(id,w)};
+  renderModal();
+}
+async function resolveMarket(id,w){
+  S.modal=null;
+  await runAdmin(async()=>{
+    if(S.sb){
+      const{data,error}=await S.sb.rpc('rtgs_resolve_market',{p_market_id:id,p_winner:w});
+      if(error)throw new Error(sbErr(error));
+      const winName=(data&&data.market&&data.market.outcomes&&data.market.outcomes[w])||(S.markets[id]&&S.markets[id].outcomes[w])||'';
+      await loadAll(false);
+      toast('Resolved: '+winName+'. Winners paid.');
+      return;
+    }
+    const m=await api.get('markets/'+id);
+    if(!m)throw new Error('Market not found.');
+    if(m.status==='resolved')throw new Error('Market is already resolved.');
+    await api.update('markets/'+id,{status:'resolved',winner:w,resolvedAt:Date.now()},true);
+    const positions=await api.listPositionsForMarket(id);
+    for(const ps of positions){
+      if(ps.settled)continue;
+      const win=(ps.shares&&ps.shares[w])||0;
+      if(win>=0.005){
+        const pl=await api.get('players/'+ps.uid);
+        if(pl)await api.update('players/'+ps.uid,{cash:Math.round((pl.cash+win)*100)/100},true);
+      }
+      await api.update('positions/'+posId(ps.uid,id),{settled:true},true);
+    }
+    toast('Resolved: '+m.outcomes[w]+'. Winners paid.');
+  });
+}
+function confirmCancel(id){
+  const m=S.markets[id];if(!m)return;
+  S.modal={type:'confirm',title:'Cancel & refund market?',body:`Delete "${m.title}" and refund every open bettor's remaining cost basis? There is no undo.`,cta:'Cancel & refund',danger:true,action:()=>cancelMarket(id)};
+  renderModal();
+}
+async function cancelMarket(id){
+  S.modal=null;
+  await runAdmin(async()=>{
+    if(S.sb){
+      const{error}=await S.sb.rpc('rtgs_cancel_market',{p_market_id:id});
+      if(error)throw new Error(sbErr(error));
+      await loadAll(false);
+      toast('Market cancelled, stakes refunded.');
+      return;
+    }
+    const m=await api.get('markets/'+id);
+    if(!m)throw new Error('Market not found.');
+    if(m.status==='resolved')throw new Error('Resolved markets cannot be cancelled.');
+    const positions=await api.listPositionsForMarket(id);
+    for(const ps of positions){
+      if(!ps.settled){
+        const refund=Object.values(ps.cost||{}).reduce((s,x)=>s+x,0);
+        if(refund>0){
+          const pl=await api.get('players/'+ps.uid);
+          if(pl)await api.update('players/'+ps.uid,{cash:Math.round((pl.cash+refund)*100)/100},true);
+        }
+      }
+      await api.del('positions/'+posId(ps.uid,id),true);
+    }
+    await api.del('markets/'+id,true);
+    toast('Market cancelled, stakes refunded.');
+  });
+}
+function confirmDelete(id){
+  const m=S.markets[id];if(!m)return;
+  S.modal={type:'confirm',title:'Delete resolved market?',body:`Remove "${m.title}" and its settled positions from the board?`,cta:'Delete market',danger:true,action:()=>delMarket(id)};
+  renderModal();
+}
+async function delMarket(id){
+  S.modal=null;
+  await runAdmin(async()=>{
+    const positions=await api.listPositionsForMarket(id);
+    await Promise.all(positions.map(ps=>api.del('positions/'+posId(ps.uid,id),true)));
+    await api.del('markets/'+id,true);
+    toast('Deleted');
+  });
+}
 function editMarket(id){S.modal={type:'edit',id};renderModal()}
-async function saveEdit(id){const m=S.markets[id];if(!m)return;const outs=$('#e-outs').value.split('\n').map(s=>s.trim()).filter(Boolean);
+async function saveEdit(id){
+  const m=S.markets[id];if(!m)return;
+  const outs=$('#e-outs').value.split('\n').map(s=>s.trim()).filter(Boolean);
   if(outs.length!==m.outcomes.length){toast('Keep the same number of outcomes (rename only).');return}
-  const cl=$('#e-close').value;await api.update('markets/'+id,{title:$('#e-title').value.trim()||m.title,rules:$('#e-rules').value.trim(),outcomes:outs,cat:$('#e-cat').value,closesAt:cl?new Date(cl+'T23:59:00').getTime():null});S.modal=null;toast('Saved')}
-async function grantCash(pid){const pl=await api.get('players/'+pid);if(pl)await api.update('players/'+pid,{cash:Math.round((pl.cash+500)*100)/100});toast('+$500 to '+handleOf(pid))}
-async function seedNow(){if(!S.config)await api.set('config/league',DEFAULT_CONFIG);for(const m of seedMarkets(S.config||DEFAULT_CONFIG))await api.set('markets/'+m.id,m);toast('Starter markets loaded')}
+  const title=$('#e-title').value.trim()||m.title;
+  const rules=$('#e-rules').value.trim();
+  const cat=$('#e-cat').value;
+  const cl=$('#e-close').value;
+  S.modal=null;
+  await runAdmin(async()=>{
+    await api.update('markets/'+id,{title,rules,outcomes:outs,cat,closesAt:cl?new Date(cl+'T23:59:00').getTime():null},true);
+    toast('Saved');
+  });
+}
+async function grantCash(pid){
+  await runAdmin(async()=>{
+    if(S.sb){
+      const{data,error}=await S.sb.rpc('rtgs_grant_cash',{p_player_id:pid,p_amount:500});
+      if(error)throw new Error(sbErr(error));
+      if(data)applyLocal('players/'+pid,data,'set');
+      toast('+$500 to '+handleOf(pid));
+      return;
+    }
+    const pl=await api.get('players/'+pid);
+    if(pl)await api.update('players/'+pid,{cash:Math.round((pl.cash+500)*100)/100,granted:((pl.granted)||0)+500},true);
+    toast('+$500 to '+handleOf(pid));
+  });
+}
+async function seedNow(){
+  await runAdmin(async()=>{
+    if(!S.config)await api.set('config/league',DEFAULT_CONFIG,true);
+    const list=seedMarkets(S.config||DEFAULT_CONFIG);
+    await Promise.all(list.map(m=>api.set('markets/'+m.id,m,true)));
+    toast('Starter markets loaded');
+  });
+}
 function confirmReset(){S.modal={type:'reset'};renderModal()}
-async function doReset(){S.modal=null;
-  for(const id of Object.keys(S.positions))await api.del('positions/'+id);
-  for(const t of S.trades.slice())await api.del('trades/'+t.id);
-  for(const id of Object.keys(S.markets))await api.del('markets/'+id);
-  for(const pid of Object.keys(S.players))await api.update('players/'+pid,{cash:START_CASH});
-  for(const m of seedMarkets(S.config||DEFAULT_CONFIG))await api.set('markets/'+m.id,m);
-  toast('Season reset')}
+async function doReset(){
+  S.modal=null;
+  await runAdmin(async()=>{
+    const list=seedMarkets(S.config||DEFAULT_CONFIG);
+    if(S.sb){
+      const{error}=await S.sb.rpc('rtgs_reset_season',{p_markets:list});
+      if(error)throw new Error(sbErr(error));
+      await loadAll(false);
+      toast('Season reset');
+      return;
+    }
+    await Promise.all([
+      ...Object.keys(S.positions).map(id=>api.del('positions/'+id,true)),
+      ...S.trades.slice().map(t=>api.del('trades/'+t.id,true)),
+      ...Object.keys(S.markets).map(id=>api.del('markets/'+id,true))
+    ]);
+    await Promise.all(Object.keys(S.players).map(pid=>api.update('players/'+pid,{cash:START_CASH,granted:0},true)));
+    await Promise.all(list.map(m=>api.set('markets/'+m.id,m,true)));
+    toast('Season reset');
+  });
+}
 
 /* ---------- modals ---------- */
+function closeModal(){S.modal=null;renderModal()}
 function renderModal(){
   const box=$('#modal');const me=myPlayer();
   if(!S.modal&&S.mode!=='loading'&&S.playersLoaded&&!me&&S.canWrite&&S.me)S.modal={type:'handle'};
   if(!S.modal){box.innerHTML='';return}
   const md=S.modal;
-  if(md.type==='handle'){box.innerHTML=`<div class="modal-bg"><div class="modal"><h2>Pick your handle</h2><p>This is the name that shows on the leaderboard and in the trade feed. You start with ${money0(START_CASH)} in play money. None of this is real.</p>
-    <div class="field"><label>Handle</label><input id="h-name" maxlength="24" placeholder="e.g. Shankopotamus" value="${esc(pendingHandle())}" autofocus></div><div class="row" style="margin-top:14px"><button class="btn btn-primary" onclick="createPlayer()">Let's ride</button></div><div class="msg" id="h-msg"></div></div></div>`;setTimeout(()=>{const i=$('#h-name');if(i)i.focus()},0)}
-  else if(md.type==='auth'){const tab=md.tab||'in';box.innerHTML=`<div class="modal-bg" onclick="if(event.target===this){S.modal=null;renderModal()}"><div class="modal"><h2>${tab==='in'?'Sign in':'Create account'}</h2><p>${tab==='in'?'Same login as ScratchPath, if you have one.':'Free. Takes ten seconds. You get '+money0(START_CASH)+' in play money.'}</p>
-    <div class="seg"><button class="${tab==='in'?'on':''}" onclick="S.modal.tab='in';renderModal()">Sign in</button><button class="${tab==='up'?'on':''}" onclick="S.modal.tab='up';renderModal()">Sign up</button></div>
-    ${tab==='up'?`<div class="field"><label>Handle</label><input id="au-handle" maxlength="24" placeholder="e.g. Shankopotamus"></div>`:''}
-    <div class="field"><label>Email</label><input id="au-email" type="email" autocomplete="email"></div>
-    <div class="field"><label>Password</label><input id="au-pass" type="password" autocomplete="${tab==='in'?'current-password':'new-password'}" onkeydown="if(event.key==='Enter')doAuth('${tab}')"></div>
-    <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="au-btn" onclick="doAuth('${tab}')">${tab==='in'?'Sign in':'Create account'}</button><button class="btn btn-ghost" onclick="S.modal=null;renderModal()">Cancel</button></div><div class="msg" id="au-msg"></div></div></div>`;setTimeout(()=>{const i=$(tab==='up'?'#au-handle':'#au-email');if(i)i.focus()},0)}
-  else if(md.type==='reset'){box.innerHTML=`<div class="modal-bg"><div class="modal"><h2>Reset the whole season?</h2><p>Every market, bet, trade and bankroll goes away. Starter markets are rebuilt from the current team list. There is no undo.</p><div class="row"><button class="btn btn-danger" onclick="doReset()">Yes, reset everything</button><button class="btn btn-ghost" onclick="S.modal=null;renderModal()">Keep it</button></div></div></div>`}
-  else if(md.type==='edit'){const m=S.markets[md.id];if(!m){S.modal=null;box.innerHTML='';return}
-    box.innerHTML=`<div class="modal-bg"><div class="modal" style="max-width:520px"><h2>Edit market</h2>
+  if(md.type==='handle'){
+    box.innerHTML=`<div class="modal-bg"><div class="modal"><form onsubmit="event.preventDefault();createPlayer()"><h2>Pick your handle</h2><p>This is the name that shows on the leaderboard and in the trade feed. You start with ${money0(START_CASH)} in play money. None of this is real.</p>
+      <div class="field"><label>Handle</label><input id="h-name" maxlength="24" placeholder="e.g. Shankopotamus" value="${esc(pendingHandle())}" required></div>
+      <div class="row" style="margin-top:14px"><button type="submit" id="h-btn" class="btn btn-primary">Let's ride</button></div>
+      <div class="msg" id="h-msg"></div></form></div></div>`;
+    setTimeout(()=>{const i=$('#h-name');if(i)i.focus()},0);
+  }else if(md.type==='auth'){
+    const tab=md.tab||'in';
+    box.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><form onsubmit="event.preventDefault();doAuth('${tab}')"><h2>${tab==='in'?'Sign in':'Create account'}</h2><p>${tab==='in'?'Same login as ScratchPath, if you have one.':'Free. Takes ten seconds. You get '+money0(START_CASH)+' in play money.'}</p>
+      <div class="seg"><button type="button" class="${tab==='in'?'on':''}" onclick="S.modal.tab='in';renderModal()">Sign in</button><button type="button" class="${tab==='up'?'on':''}" onclick="S.modal.tab='up';renderModal()">Sign up</button></div>
+      ${tab==='up'?`<div class="field"><label>Handle</label><input id="au-handle" maxlength="24" placeholder="e.g. Shankopotamus" required></div>`:''}
+      <div class="field"><label>Email</label><input id="au-email" type="email" autocomplete="email" required></div>
+      <div class="field"><label>Password</label><input id="au-pass" type="password" autocomplete="${tab==='in'?'current-password':'new-password'}" required></div>
+      <div class="row" style="margin-top:14px"><button type="submit" class="btn btn-primary" id="au-btn">${tab==='in'?'Sign in':'Create account'}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>
+      <div class="msg" id="au-msg"></div></form></div></div>`;
+    setTimeout(()=>{const i=$(tab==='up'?'#au-handle':'#au-email');if(i)i.focus()},0);
+  }else if(md.type==='reset'){
+    box.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><h2>Reset the whole season?</h2><p>Every market, bet, trade and bankroll goes away. Starter markets are rebuilt from the current team list. There is no undo.</p><div class="row"><button type="button" class="btn btn-danger" onclick="doReset()">Yes, reset everything</button><button type="button" class="btn btn-ghost" onclick="closeModal()">Keep it</button></div></div></div>`;
+  }else if(md.type==='confirm'){
+    box.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><h2>${esc(md.title)}</h2><p>${esc(md.body)}</p><div class="row"><button type="button" class="btn ${md.danger?'btn-danger':'btn-primary'}" id="c-ok">${esc(md.cta)}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button></div></div></div>`;
+    const ok=$('#c-ok');if(ok)ok.onclick=()=>md.action();
+  }else if(md.type==='edit'){
+    const m=S.markets[md.id];if(!m){S.modal=null;box.innerHTML='';return}
+    box.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-width:520px"><form onsubmit="event.preventDefault();saveEdit('${esc(m.id)}')"><h2>Edit market</h2>
       <div class="field"><label>Question</label><input id="e-title" value="${esc(m.title)}"></div>
       <div class="field"><label>Category</label><select id="e-cat">${CATS.map(c=>`<option value="${c[0]}" ${m.cat===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></div>
       <div class="field"><label>Outcome names (same order, same count)</label><textarea id="e-outs" rows="${Math.min(8,m.outcomes.length)}">${esc(m.outcomes.join('\n'))}</textarea></div>
-      <div class="field"><label>Closes</label><input id="e-close" type="date" value="${m.closesAt?new Date(m.closesAt).toISOString().slice(0,10):''}"></div>
+      <div class="field"><label>Closes</label><input id="e-close" type="date" value="${localDateStr(m.closesAt)}"></div>
       <div class="field"><label>Rules</label><textarea id="e-rules" rows="3">${esc(m.rules||'')}</textarea></div>
-      <div class="row" style="margin-top:14px"><button class="btn btn-primary" onclick="saveEdit('${m.id}')">Save</button><button class="btn btn-ghost" onclick="S.modal=null;renderModal()">Cancel</button></div></div></div>`}
+      <div class="row" style="margin-top:14px"><button type="submit" class="btn btn-primary">Save</button><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button></div></form></div></div>`;
+  }
 }
-async function createPlayer(){const name=$('#h-name').value.trim();const msg=$('#h-msg');if(name.length<2){msg.textContent='At least 2 characters.';msg.className='msg err';return}
+async function createPlayer(){
+  const name=($('#h-name').value||'').trim();const msg=$('#h-msg');const btn=$('#h-btn');
+  if(name.length<2){msg.textContent='At least 2 characters.';msg.className='msg err';return}
   if(Object.values(S.players).some(p=>(p.handle||'').toLowerCase()===name.toLowerCase())){msg.textContent='That handle is taken.';msg.className='msg err';return}
-  try{await api.set('players/'+S.me,{uid:S.me,handle:name,cash:START_CASH,joinedAt:Date.now()});try{localStorage.removeItem('rtgs-pending-handle')}catch(e){}S.modal=null;toast('Welcome, '+name+'. Don\'t lose it all on the first market.');render()}
-  catch(e){msg.textContent='Could not save. '+(e.message||'');msg.className='msg err'}}
+  if(btn)btn.disabled=true;
+  try{
+    if(S.sb){
+      const{data,error}=await S.sb.rpc('rtgs_register_player',{p_handle:name});
+      if(error)throw new Error(sbErr(error));
+      if(data)applyLocal('players/'+S.me,data,'set');
+    }else{
+      await api.set('players/'+S.me,{uid:S.me,handle:name,cash:START_CASH,granted:0,joinedAt:Date.now()},true);
+    }
+    try{localStorage.removeItem('rtgs-pending-handle')}catch(e){}
+    S.modal=null;
+    toast('Welcome, '+name+'. Don\'t lose it all on the first market.');
+    render();
+  }catch(e){
+    if(btn)btn.disabled=false;
+    msg.textContent='Could not save. '+(e.message||'');msg.className='msg err';
+  }
+}
 
 /* ---------- supabase auth ---------- */
 function pendingHandle(){try{const u=S.session&&S.session.user;const m=u&&u.user_metadata||{};return localStorage.getItem('rtgs-pending-handle')||m.username||m.full_name||''}catch(e){return''}}
 async function doAuth(tab){
   const email=($('#au-email').value||'').trim(),pass=$('#au-pass').value||'',msg=$('#au-msg'),btn=$('#au-btn');
   if(!email||pass.length<6){msg.textContent='Email and a password of at least 6 characters.';msg.className='msg err';return}
-  btn.disabled=true;msg.textContent='Working…';msg.className='msg';
+  btn.disabled=true;msg.textContent='Working...';msg.className='msg';
   try{
-    if(tab==='up'){const handle=($('#au-handle').value||'').trim();if(handle.length<2)throw new Error('Pick a handle first.');
+    if(tab==='up'){
+      const handle=($('#au-handle').value||'').trim();
+      if(handle.length<2)throw new Error('Pick a handle first (at least 2 characters).');
+      if(Object.values(S.players).some(p=>(p.handle||'').toLowerCase()===handle.toLowerCase()))throw new Error('That handle is already taken.');
       try{localStorage.setItem('rtgs-pending-handle',handle)}catch(e){}
       const{data,error}=await S.sb.auth.signUp({email,password:pass,options:{data:{full_name:handle,username:handle.toLowerCase().replace(/[^a-z0-9_]/g,'')}}});
       if(error)throw error;
       if(!data.session){msg.textContent='Account created. Check your email for the confirmation link, then come back and sign in.';msg.className='msg';btn.disabled=false;return}
-    }else{const{error}=await S.sb.auth.signInWithPassword({email,password:pass});if(error)throw error}
+    }else{
+      const{error}=await S.sb.auth.signInWithPassword({email,password:pass});if(error)throw error;
+    }
     S.modal=null;renderModal();toast('Signed in');
   }catch(e){msg.textContent=e.message||'Could not sign in.';msg.className='msg err';btn.disabled=false}
 }
-async function signOut(){try{await S.sb.auth.signOut()}catch(e){}S.session=null;S.me=null;S.isAdmin=false;S.canWrite=false;S.modal=null;render()}
+async function signOut(){
+  try{await S.sb.auth.signOut()}catch(e){}
+  S.session=null;S.me=null;S.isAdmin=false;S.canWrite=false;S.modal=null;
+  if(location.hash==='#admin')location.hash='#markets';
+  render();
+}
 async function setSession(sess){
   S.session=sess||null;S.me=sess?sess.user.id:null;S.canWrite=!!sess;S.isAdmin=false;
   if(sess){try{const{data}=await S.sb.from('rtgs_admins').select('user_id').eq('user_id',S.me).maybeSingle();S.isAdmin=!!data}catch(e){}}
   render();
 }
 function applyRow(r){if(!r||!r.col)return;applyLocal(r.col+'/'+r.id,r.data,'set')}
-async function loadAll(){
-  const{data,error}=await S.sb.from('rtgs_docs').select('col,id,data');if(error){console.warn(error);return}
+async function loadAll(bg){
+  const [docsRes,tradesRes]=await Promise.all([
+    S.sb.from('rtgs_docs').select('col,id,data').neq('col','trades'),
+    S.sb.from('rtgs_docs').select('col,id,data').eq('col','trades').order('updated_at',{ascending:false}).limit(200)
+  ]);
+  const error=docsRes.error||tradesRes.error;
+  if(error){
+    console.warn(error);
+    if(!S.loaded){S.loadErr=sbErr(error);render()}
+    return;
+  }
+  S.loadErr=null;
   const next={config:null,markets:{},players:{},positions:{},trades:[]};
-  for(const r of data){if(r.col==='config')next.config=r.data;else if(r.col==='trades')next.trades.push(r.data);else if(next[r.col])next[r.col][r.id]=r.data}
-  next.trades.sort((a,b)=>b.t-a.t);Object.assign(S,next);S.playersLoaded=true;S.loaded=true;render();
+  for(const r of(docsRes.data||[])){
+    if(r.col==='config')next.config=r.data;
+    else if(next[r.col])next[r.col][r.id]=r.data;
+  }
+  for(const r of(tradesRes.data||[])){if(r.data)next.trades.push(r.data)}
+  next.trades.sort((a,b)=>b.t-a.t);
+  Object.assign(S,next);S.playersLoaded=true;S.loaded=true;
+  render({bg:!!bg});
 }
 async function bootSupabase(){
   S.sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON);S.mode='supabase';S.canWrite=false;
   try{const{data}=await S.sb.auth.getSession();await setSession(data&&data.session)}catch(e){}
-  S.sb.auth.onAuthStateChange((ev,sess)=>{if((sess&&sess.user.id)!==(S.session&&S.session.user.id))setSession(sess)});
-  await loadAll();
-  try{S.sb.channel('rtgs-docs').on('postgres_changes',{event:'*',schema:'public',table:'rtgs_docs'},p=>{
-    if(p.eventType==='DELETE'){const o=p.old;if(o&&o.col)applyLocal(o.col+'/'+o.id,null,'del')}else applyRow(p.new);render()}).subscribe()}catch(e){}
-  setInterval(loadAll,20000);
+  S.sb.auth.onAuthStateChange((ev,sess)=>{
+    const nextId=(sess&&sess.user&&sess.user.id)||null;
+    const curId=(S.session&&S.session.user&&S.session.user.id)||null;
+    if(nextId!==curId)setSession(sess);
+  });
+  await loadAll(false);
+  try{
+    S.sb.channel('rtgs-docs').on('postgres_changes',{event:'*',schema:'public',table:'rtgs_docs'},p=>{
+      if(p.eventType==='DELETE'){const o=p.old;if(o&&o.col)applyLocal(o.col+'/'+o.id,null,'del')}
+      else applyRow(p.new);
+      render({bg:true});
+    }).subscribe();
+  }catch(e){}
+  setInterval(()=>loadAll(true),20000);
 }
 
 /* ---------- boot ---------- */
 function anonId(){try{let a=localStorage.getItem('rtgs-anon');if(!a){a='anon-'+uid();localStorage.setItem('rtgs-anon',a)}return a}catch(e){return'anon-'+uid()}}
 async function boot(){
+  updateThemeBtn();
   render();
   let db=null,user=null;
   try{if(window.claude&&claude.use){[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}}catch(e){}
-  if(!db&&!(window.claude&&claude.use)&&SUPABASE_URL&&window.supabase){try{await bootSupabase();return}catch(e){console.warn('Supabase unavailable, falling back to local',e)}}
+  if(!db&&!(window.claude&&claude.use)&&SUPABASE_URL&&window.supabase){
+    try{await bootSupabase();return}catch(e){console.warn('Supabase unavailable, falling back to local',e)}
+  }
   if(!db){S.mode='local';S.me='local';S.isAdmin=true;S.canWrite=true;local.load();S.loaded=true;S.playersLoaded=true;render();return}
   S.db=db;S.user=user;
   try{S.me=user?await user.id():anonId()}catch(e){S.me=anonId()}
   try{S.isAdmin=!!(user&&((await user.isOwner())||(await user.canEdit())))}catch(e){}
   try{const cw=user?await user.can('data.write'):null;S.canWrite=cw!==false}catch(e){}
   S.mode='db';
-  let pending=5;const done=()=>{if(--pending<=0&&!S.loaded){S.loaded=true}render()};
+  let pending=5;const done=()=>{if(--pending<=0&&!S.loaded){S.loaded=true}render({bg:S.loaded})};
   const timer=setTimeout(()=>{S.loaded=true;S.playersLoaded=true;render()},10000);
   db.doc('config/league').onSnapshot(s=>{S.config=s.exists?s.data():null;done()},e=>done());
   db.collection('markets').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const m=d.data();if(m&&m.id)o[m.id]=m});S.markets=o;done()},e=>done());
