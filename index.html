@@ -346,15 +346,15 @@ const DEFAULT_CONFIG={seasonName:'RTGS Season',teams:[
 function seedMarkets(cfg){
   const teams=cfg.teams.map(t=>t.name);const players=cfg.teams.flatMap(t=>t.players);
   const now=Date.now();let i=0;
-  const mk=(title,cat,outcomes,probs,rules,b)=>{b=b||250;const q=qFromProbs(probs,b);return{id:'m'+String(++i).padStart(2,'0'),title,cat,outcomes,b,q,status:'open',winner:null,createdAt:now-i*1000,closesAt:null,rules,volume:0,trades:0,history:[{t:now-i*1000,p:prices(q,b)}]}};
+  const mk=(title,cat,outcomes,probs,rules,b,outcomeSource)=>{b=b||250;const q=qFromProbs(probs,b);const m={id:'m'+String(++i).padStart(2,'0'),title,cat,outcomes,b,q,status:'open',winner:null,createdAt:now-i*1000,closesAt:null,rules,volume:0,trades:0,history:[{t:now-i*1000,p:prices(q,b)}]};if(outcomeSource)m.outcomeSource=outcomeSource;return m};
   const even=n=>Array(n).fill(1/n);
   return [
-    mk('Which team wins the '+cfg.seasonName+' team title?','team',teams,even(teams.length),'Resolves to the team with the most combined season points after the final event. Ties go to the tiebreaker in the league rules.',400),
-    mk('Which team leads after the first event?','team',teams,even(teams.length),'Resolves to the team on top of the team standings once the first event of the season is scored. Ties: the team with the single best individual finish.',300),
-    mk('Which team finishes dead last?','team',teams,even(teams.length),'Resolves to the team at the bottom of the final team standings. Someone has to.',300),
+    mk('Which team wins the '+cfg.seasonName+' team title?','team',teams,even(teams.length),'Resolves to the team with the most combined season points after the final event. Ties go to the tiebreaker in the league rules.',400,'teams'),
+    mk('Which team leads after the first event?','team',teams,even(teams.length),'Resolves to the team on top of the team standings once the first event of the season is scored. Ties: the team with the single best individual finish.',300,'teams'),
+    mk('Which team finishes dead last?','team',teams,even(teams.length),'Resolves to the team at the bottom of the final team standings. Someone has to.',300,'teams'),
     mk('Will the team leading after Month 1 hold on to win the title?','team',['Yes','No'],[0.35,0.65],'Yes if the team on top after the first scored event is also the team champion at season end.'),
     mk('Will the team title be decided by fewer than 10 points?','team',['Yes','No'],[0.4,0.6],'Yes if the final gap between first and second in the team standings is under 10 points.'),
-    mk('Who wins the individual '+cfg.seasonName+' race?','season',players,even(players.length),'Resolves to the individual with the most season points after the final event.',400),
+    mk('Who wins the individual '+cfg.seasonName+' race?','season',players,even(players.length),'Resolves to the individual with the most season points after the final event.',400,'players'),
     mk('Will anyone card a hole-in-one this season?','season',['Yes','No'],[0.08,0.92],'Yes if any member records an ace during an official RTGS event. Witness required. Drinks on the ace.'),
     mk('Will someone break 80 at an official event?','season',['Yes','No'],[0.45,0.55],'Yes if any gross round at an RTGS event comes in at 79 or better. Scramble and alternate-shot formats do not count.'),
     mk('Will a club be thrown (full release, both hands off) at an event?','props',['Yes','No'],[0.6,0.4],'Yes if a club leaves a player\'s hands in anger during an official event. Dropping a club in disgust does not count. Helicopter counts double but still resolves Yes.'),
@@ -368,7 +368,7 @@ function seedMarkets(cfg){
     mk('Will someone skip an event for a wedding, a baby or a "work thing"?','props',['Yes','No'],[0.7,0.3],'Yes if any member misses an official event and gives one of the three excuses. Fishing trips do not count.'),
     mk('Will the group chat clear 100 messages on an event day?','props',['Yes','No'],[0.5,0.5],'Yes if the main Discord channel logs more than 100 messages between midnight and midnight on any event day.'),
     mk('Will the final event format get changed after it is announced?','monthly',['Yes','No'],[0.3,0.7],'Yes if the commissioner changes the format of the last event after announcing it. Weather-forced changes count.'),
-    mk('Who wins Event 1?','monthly',players,even(players.length),'Resolves to the individual points winner of the first event of the season.',300)
+    mk('Who wins Event 1?','monthly',players,even(players.length),'Resolves to the individual points winner of the first event of the season.',300,'players')
   ];
 }
 
@@ -877,7 +877,7 @@ function viewAdmin(){
     <div>
       <div class="panel"><h3 class="t">League</h3>
         <div class="field"><label>Season name</label><input id="a-season" value="${esc(cfg.seasonName||'')}"></div>
-        <div class="field"><label>Teams (one per line: Team name: Player, Player, Player, Player)</label><textarea id="a-teams" rows="6">${esc(teamsTxt)}</textarea><div class="hint">Changing names here updates the team and player lists offered when you create a new market. Existing markets keep their outcome names; edit those below.</div></div>
+        <div class="field"><label>Teams (one per line: Team name: Player, Player, Player, Player)</label><textarea id="a-teams" rows="6">${esc(teamsTxt)}</textarea><div class="hint">Saving updates every open market with 0 trades that tracks all teams or all players, plus new markets created from those lists. Markets with active trades stay locked to protect open bets.</div></div>
         <div class="row" style="margin-top:12px"><button type="button" class="btn btn-primary" ${S.busy?'disabled':''} onclick="saveLeague()">Save league</button></div></div>
       <div class="panel"><h3 class="t">New market</h3>
         <div class="field"><label>Question</label><input id="n-title" placeholder="Will anyone four-putt at the Month 3 event?"></div>
@@ -913,6 +913,19 @@ function parseTeams(txt){
     return{name,players:rest.split(',').map(s=>s.trim()).filter(Boolean)};
   }).filter(t=>t.name);
 }
+function sameList(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i])}
+function detectOutcomeSource(m,prevCfg){
+  if(m.outcomeSource==='teams'||m.outcomeSource==='players')return m.outcomeSource;
+  if(m.id==='m01'||m.id==='m02'||m.id==='m03')return'teams';
+  if(m.id==='m06'||m.id==='m20')return'players';
+  const prevTeams=(prevCfg&&prevCfg.teams||[]).map(t=>t.name);
+  const prevPlayers=(prevCfg&&prevCfg.teams||[]).flatMap(t=>t.players);
+  const defTeams=DEFAULT_CONFIG.teams.map(t=>t.name);
+  const defPlayers=DEFAULT_CONFIG.teams.flatMap(t=>t.players);
+  if(sameList(m.outcomes,prevTeams)||sameList(m.outcomes,defTeams))return'teams';
+  if(sameList(m.outcomes,prevPlayers)||sameList(m.outcomes,defPlayers))return'players';
+  return null;
+}
 async function runAdmin(fn){
   if(S.busy)return;
   S.busy=true;render();
@@ -923,7 +936,41 @@ async function saveLeague(){
   const teams=parseTeams($('#a-teams').value);
   if(!teams.length){toast('Need at least one team.');return}
   const seasonName=$('#a-season').value.trim()||'RTGS Season';
-  await runAdmin(async()=>{await api.set('config/league',{seasonName,teams},true);toast('League saved')});
+  const prevCfg=S.config||DEFAULT_CONFIG;
+  const newTeams=teams.map(t=>t.name);
+  const newPlayers=teams.flatMap(t=>t.players);
+  await runAdmin(async()=>{
+    await api.set('config/league',{seasonName,teams},true);
+    const updates=[];
+    const now=Date.now();
+    for(const m of Object.values(S.markets)){
+      if(m.status!=='open'||(m.trades||0)>0)continue;
+      const src=detectOutcomeSource(m,prevCfg);
+      if(!src)continue;
+      const nextOuts=src==='teams'?newTeams:newPlayers;
+      if(nextOuts.length<2)continue;
+      let nextTitle=m.title;
+      if(prevCfg.seasonName&&nextTitle.includes(prevCfg.seasonName)){
+        nextTitle=nextTitle.replace(prevCfg.seasonName,seasonName);
+      }else if(nextTitle.includes(DEFAULT_CONFIG.seasonName)){
+        nextTitle=nextTitle.replace(DEFAULT_CONFIG.seasonName,seasonName);
+      }
+      const sameOuts=sameList(m.outcomes,nextOuts);
+      if(sameOuts&&nextTitle===m.title&&m.outcomeSource===src)continue;
+      const patch={outcomeSource:src};
+      if(nextTitle!==m.title)patch.title=nextTitle;
+      if(!sameOuts){
+        const probs=Array(nextOuts.length).fill(1/nextOuts.length);
+        const q=qFromProbs(probs,m.b||250);
+        patch.outcomes=nextOuts;
+        patch.q=q;
+        patch.history=[{t:now,p:prices(q,m.b||250)}];
+      }
+      updates.push(api.update('markets/'+m.id,patch,true));
+    }
+    if(updates.length)await Promise.all(updates);
+    toast(updates.length?`League saved. Synced ${updates.length} open ${updates.length===1?'market':'markets'}.`:'League saved');
+  });
 }
 async function createMarket(){
   const cfg=S.config||DEFAULT_CONFIG;const title=$('#n-title').value.trim();const msg=$('#n-msg');
@@ -938,6 +985,7 @@ async function createMarket(){
   const b=+$('#n-b').value||250;const q=qFromProbs(probs,b);const cl=$('#n-close').value;
   const cat=$('#n-cat').value;const rules=$('#n-rules').value.trim();
   const m={id:uid(),title,cat,outcomes,b,q,status:'open',winner:null,createdAt:Date.now(),closesAt:cl?new Date(cl+'T23:59:00').getTime():null,rules,volume:0,trades:0,history:[{t:Date.now(),p:prices(q,b)}]};
+  if(type==='teams'||type==='players')m.outcomeSource=type;
   await runAdmin(async()=>{await api.set('markets/'+m.id,m,true);toast('Market created')});
 }
 async function toggleClose(id){
@@ -1040,14 +1088,26 @@ function editMarket(id){S.modal={type:'edit',id};renderModal()}
 async function saveEdit(id){
   const m=S.markets[id];if(!m)return;
   const outs=$('#e-outs').value.split('\n').map(s=>s.trim()).filter(Boolean);
-  if(outs.length!==m.outcomes.length){toast('Keep the same number of outcomes (rename only).');return}
+  const hasTrades=(m.trades||0)>0;
+  if(outs.length<2){toast('Need at least two outcomes.');return}
+  if(hasTrades&&outs.length!==m.outcomes.length){toast('Market has active trades: keep the same number of outcomes (rename only).');return}
   const title=$('#e-title').value.trim()||m.title;
   const rules=$('#e-rules').value.trim();
   const cat=$('#e-cat').value;
   const cl=$('#e-close').value;
+  const patch={title,rules,outcomes:outs,cat,closesAt:cl?new Date(cl+'T23:59:00').getTime():null};
+  if(!hasTrades&&!sameList(outs,m.outcomes)){
+    patch.outcomeSource=null;
+    if(outs.length!==m.outcomes.length){
+      const probs=Array(outs.length).fill(1/outs.length);
+      const q=qFromProbs(probs,m.b||250);
+      patch.q=q;
+      patch.history=[{t:Date.now(),p:prices(q,m.b||250)}];
+    }
+  }
   S.modal=null;
   await runAdmin(async()=>{
-    await api.update('markets/'+id,{title,rules,outcomes:outs,cat,closesAt:cl?new Date(cl+'T23:59:00').getTime():null},true);
+    await api.update('markets/'+id,patch,true);
     toast('Saved');
   });
 }
@@ -1129,7 +1189,7 @@ function renderModal(){
     box.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-width:520px"><form onsubmit="event.preventDefault();saveEdit('${esc(m.id)}')"><h2>Edit market</h2>
       <div class="field"><label>Question</label><input id="e-title" value="${esc(m.title)}"></div>
       <div class="field"><label>Category</label><select id="e-cat">${CATS.map(c=>`<option value="${c[0]}" ${m.cat===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></div>
-      <div class="field"><label>Outcome names (same order, same count)</label><textarea id="e-outs" rows="${Math.min(8,m.outcomes.length)}">${esc(m.outcomes.join('\n'))}</textarea></div>
+      <div class="field"><label>${(m.trades||0)>0?'Outcome names (same order, same count; active trades)':'Outcomes (one per line; add or remove freely before first trade)'}</label><textarea id="e-outs" rows="${Math.min(8,Math.max(3,m.outcomes.length))}">${esc(m.outcomes.join('\n'))}</textarea></div>
       <div class="field"><label>Closes</label><input id="e-close" type="date" value="${localDateStr(m.closesAt)}"></div>
       <div class="field"><label>Rules</label><textarea id="e-rules" rows="3">${esc(m.rules||'')}</textarea></div>
       <div class="row" style="margin-top:14px"><button type="submit" class="btn btn-primary">Save</button><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button></div></form></div></div>`;
