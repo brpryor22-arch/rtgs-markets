@@ -643,7 +643,7 @@ function render(opts){
 }
 
 function bannerHtml(){
-  if(S.loadErr)return`<div class="banner warn"><span>!</span><div class="b-body"><strong>Could not load live data.</strong> ${esc(S.loadErr)}</div><div class="b-acts"><button type="button" class="btn btn-primary btn-sm" onclick="S.loadErr=null;loadAll()">Retry</button></div></div>`;
+  if(S.loadErr)return`<div class="banner warn"><span>!</span><div class="b-body"><strong>Could not load live data.</strong> ${esc(S.loadErr)}</div><div class="b-acts"><button type="button" class="btn btn-primary btn-sm" onclick="S.loadErr=null;if(S.sb)loadAll();else location.reload()">Retry</button></div></div>`;
   if(S.dismissed)return'';
   if(S.mode==='local')return`<div class="banner"><span aria-hidden="true">🔒</span><div class="b-body"><strong>Local practice mode.</strong> Bets stay in this browser.</div><div class="b-acts"><button class="x" type="button" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div></div>`;
   if(S.mode==='supabase'&&!S.session)return`<div class="banner"><div class="b-body"><strong>Guest mode.</strong> Sign in with ScratchPath for ${money0(START_CASH)} in play money to bet.</div><div class="b-acts"><button type="button" class="btn btn-primary btn-sm" onclick="S.modal={type:'auth',tab:'in'};renderModal()">Sign in</button><button class="x" type="button" onclick="S.dismissed=true;render()" aria-label="Dismiss">×</button></div></div>`;
@@ -1358,7 +1358,7 @@ function renderModal(){
   if(md.type==='handle'){
     box.innerHTML=`<div class="modal-bg"><div class="modal"><form onsubmit="event.preventDefault();createPlayer()"><h2>Pick your handle</h2><p>This is the name that shows on the leaderboard and in the trade feed. You start with ${money0(START_CASH)} in play money. None of this is real.</p>
       <div class="field"><label>Handle</label><input id="h-name" maxlength="24" placeholder="e.g. Shankopotamus" value="${esc(pendingHandle())}" required></div>
-      <div class="row" style="margin-top:14px"><button type="submit" id="h-btn" class="btn btn-primary">Let's ride</button></div>
+      <div class="row" style="margin-top:14px"><button type="submit" id="h-btn" class="btn btn-primary">Let's ride</button>${S.sb?`<button type="button" class="btn btn-ghost" onclick="signOut()">Sign out</button>`:''}</div>
       <div class="msg" id="h-msg"></div></form></div></div>`;
     setTimeout(()=>{const i=$('#h-name');if(i)i.focus()},0);
   }else if(md.type==='auth'){
@@ -1491,8 +1491,19 @@ async function boot(){
   render();
   let db=null,user=null;
   try{if(window.claude&&claude.use){[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}}catch(e){}
-  if(!db&&!(window.claude&&claude.use)&&SUPABASE_URL&&window.supabase){
-    try{await bootSupabase();return}catch(e){console.warn('Supabase unavailable, falling back to local',e)}
+  if(!db&&!(window.claude&&claude.use)&&SUPABASE_URL){
+    if(!window.supabase){
+      /* Hosted build but the Supabase library did not load (ad blocker, CDN hiccup). Never silently drop into local/admin mode. */
+      S.mode='supabase';S.canWrite=false;S.loaded=true;S.playersLoaded=true;
+      S.loadErr='The Supabase library did not load (ad blocker or network). Reload to try again.';
+      render();return;
+    }
+    try{await bootSupabase();return}catch(e){
+      console.warn('Supabase boot failed',e);
+      S.mode='supabase';S.canWrite=false;S.loaded=true;S.playersLoaded=true;
+      S.loadErr=(e&&e.message)||'Could not connect to the live database.';
+      render();return;
+    }
   }
   if(!db){S.mode='local';S.me='local';S.isAdmin=true;S.canWrite=true;local.load();S.loaded=true;S.playersLoaded=true;render();return}
   S.db=db;S.user=user;
