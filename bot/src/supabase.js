@@ -10,6 +10,14 @@ export class RtgsStore {
     this.markets = {};
     this.players = {};
     this.channel = null;
+    this._subHandlers = null;
+    this._reconnectTimer = null;
+
+    this.sb.auth.onAuthStateChange((event, session) => {
+      if (session?.access_token) {
+        try { this.sb.realtime.setAuth(session.access_token); } catch {}
+      }
+    });
   }
 
   async init() {
@@ -39,8 +47,24 @@ export class RtgsStore {
 
   async ensureAuth() {
     const { data } = await this.sb.auth.getSession();
-    if (!data?.session) {
+    const sess = data?.session;
+    const expiresMs = sess?.expires_at ? sess.expires_at * 1000 : 0;
+    if (!sess || (expiresMs && expiresMs < Date.now() + 60_000)) {
       await this.signIn();
+    }
+  }
+
+  async withAuthRetry(fn) {
+    await this.ensureAuth();
+    try {
+      return await fn();
+    } catch (err) {
+      const msg = String(err?.message || '');
+      if (/jwt|expired|permission denied|row-level security|not authenticated/i.test(msg)) {
+        await this.signIn();
+        return await fn();
+      }
+      throw err;
     }
   }
 
@@ -63,6 +87,19 @@ export class RtgsStore {
     this.players = nextPlayers;
   }
 
+  async getMarketFresh(marketId) {
+    const { data, error } = await this.sb
+      .from('rtgs_docs')
+      .select('data')
+      .eq('col', 'markets')
+      .eq('id', marketId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (data?.data) this.markets[marketId] = data.data;
+    else delete this.markets[marketId];
+    return data?.data || null;
+  }
+
   getOpenMarkets(now = Date.now()) {
     return Object.values(this.markets).filter(
       m => m && m.status === 'open' && !(m.closesAt && m.closesAt < now)
@@ -70,8 +107,18 @@ export class RtgsStore {
   }
 
   subscribe({ onTrade, onDocChange }) {
+    this._subHandlers = { onTrade, onDocChange };
+    this._connectRealtime();
+  }
+
+  _connectRealtime() {
+    if (this.channel) {
+      try { this.sb.removeChannel(this.channel); } catch {}
+      this.channel = null;
+    }
+    const { onTrade, onDocChange } = this._subHandlers || {};
     this.channel = this.sb
-      .channel('rtgs-bot-docs')
+      .channel(`rtgs-bot-docs-${Date.now()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rtgs_docs' }, payload => {
         if (payload.eventType === 'DELETE') {
           const old = payload.old;
@@ -90,45 +137,61 @@ export class RtgsStore {
         }
         if (onDocChange) onDocChange(payload);
       })
-      .subscribe();
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          console.log('[supabase] Realtime connected.');
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          console.warn(`[supabase] Realtime status ${status}; reconnecting in 10s...`);
+          clearTimeout(this._reconnectTimer);
+          this._reconnectTimer = setTimeout(() => {
+            this.ensureAuth().catch(() => {}).finally(() => this._connectRealtime());
+          }, 10_000);
+        }
+      });
   }
 
   async setMarketStatus(marketId, status, extraPatch = {}) {
-    await this.ensureAuth();
-    const patch = { status, ...extraPatch };
-    const { error } = await this.sb.rpc('rtgs_merge', {
-      p_col: 'markets',
-      p_id: marketId,
-      p_patch: patch
+    return this.withAuthRetry(async () => {
+      const fresh = await this.getMarketFresh(marketId);
+      if (!fresh) throw new Error('Market not found.');
+      if (fresh.status === 'resolved') {
+        throw new Error('Market is already resolved and cannot be reopened or closed.');
+      }
+      const patch = { status, ...extraPatch };
+      const { error } = await this.sb.rpc('rtgs_merge', {
+        p_col: 'markets',
+        p_id: marketId,
+        p_patch: patch
+      });
+      if (error) throw new Error(error.message);
+      this.markets[marketId] = { ...fresh, ...patch };
+      return this.markets[marketId];
     });
-    if (error) throw new Error(error.message);
-    if (this.markets[marketId]) {
-      this.markets[marketId] = { ...this.markets[marketId], ...patch };
-    }
-    return this.markets[marketId];
   }
 
   async resolveMarket(marketId, winnerIdx) {
-    await this.ensureAuth();
-    const { data, error } = await this.sb.rpc('rtgs_resolve_market', {
-      p_market_id: marketId,
-      p_winner: winnerIdx
+    return this.withAuthRetry(async () => {
+      const { data, error } = await this.sb.rpc('rtgs_resolve_market', {
+        p_market_id: marketId,
+        p_winner: winnerIdx
+      });
+      if (error) throw new Error(error.message);
+      if (data?.market) this.markets[marketId] = data.market;
+      return data;
     });
-    if (error) throw new Error(error.message);
-    if (data?.market) this.markets[marketId] = data.market;
-    return data;
   }
 
   async createMarket(marketDoc) {
-    await this.ensureAuth();
-    const { error } = await this.sb.from('rtgs_docs').upsert({
-      col: 'markets',
-      id: marketDoc.id,
-      data: marketDoc,
-      updated_at: new Date().toISOString()
+    return this.withAuthRetry(async () => {
+      const { error } = await this.sb.from('rtgs_docs').upsert({
+        col: 'markets',
+        id: marketDoc.id,
+        data: marketDoc,
+        updated_at: new Date().toISOString()
+      });
+      if (error) throw new Error(error.message);
+      this.markets[marketDoc.id] = marketDoc;
+      return marketDoc;
     });
-    if (error) throw new Error(error.message);
-    this.markets[marketDoc.id] = marketDoc;
-    return marketDoc;
   }
 }

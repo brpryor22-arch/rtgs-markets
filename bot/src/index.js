@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -5,6 +7,7 @@ import {
   Client,
   Events,
   GatewayIntentBits,
+  MessageFlags,
   REST,
   Routes,
   SlashCommandBuilder
@@ -12,6 +15,7 @@ import {
 import { loadConfig, validateConfig } from './config.js';
 import { detectMarketEvent, harvestTrashTalk, shouldCheckForEvent } from './gemini.js';
 import { buildMarketDoc, uid } from './lmsr.js';
+import { loadPersistedState, savePersistedState } from './state.js';
 import { RtgsStore } from './supabase.js';
 import {
   cleanDiscordText,
@@ -28,6 +32,9 @@ import {
 const cfg = loadConfig();
 validateConfig(cfg);
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STATE_PATH = path.resolve(__dirname, '..', 'data', 'state.json');
+
 const store = new RtgsStore(cfg);
 const client = new Client({
   intents: [
@@ -37,12 +44,13 @@ const client = new Client({
   ]
 });
 
-/* Runtime state (in-memory buffers + deduplication sets) */
+/* Runtime state (persisted subset + in-memory buffers) */
 const startedAt = Date.now();
 const channelContext = new Map();       // channelId -> [{ author, content, t }]
 const trashTalkBuffer = [];             // [{ author, content, channel, t }]
 const recentTimestamps = [];            // timestamps for spike detection
 const freezeCooldown = new Map();       // marketId -> timestamp
+const freezingMarkets = new Set();      // in-flight lock preventing duplicate freeze alerts
 const pendingProposals = new Map();     // propId -> { proposal, createdAt }
 const warnedCutoffs = new Set();        // `${marketId}:${closesAt}`
 const lockedCutoffs = new Set();        // `${marketId}:${closesAt}`
@@ -50,6 +58,28 @@ const seenTrades = new Set();           // tradeId
 let lastHarvestAt = 0;
 let lastDigestDayKey = '';
 let harvesting = false;
+
+function hydrateState() {
+  const saved = loadPersistedState(STATE_PATH);
+  if (!saved) return;
+  const cutoff = Date.now() - 48 * 3600 * 1000;
+  for (const [id, entry] of Object.entries(saved.pendingProposals || {})) {
+    if (entry?.createdAt >= cutoff) pendingProposals.set(id, entry);
+  }
+  for (const k of saved.warnedCutoffs || []) warnedCutoffs.add(k);
+  for (const k of saved.lockedCutoffs || []) lockedCutoffs.add(k);
+  if (typeof saved.lastDigestDayKey === 'string') lastDigestDayKey = saved.lastDigestDayKey;
+}
+
+function persistState() {
+  pruneProposals();
+  savePersistedState(STATE_PATH, {
+    pendingProposals: Object.fromEntries(pendingProposals.entries()),
+    warnedCutoffs: Array.from(warnedCutoffs).slice(-200),
+    lockedCutoffs: Array.from(lockedCutoffs).slice(-200),
+    lastDigestDayKey
+  });
+}
 
 function isCommissionerUser(userId) {
   if (cfg.commissionerUserIds.size === 0) return true;
@@ -121,65 +151,71 @@ async function handleEventCheck(message, authorName, contextSlice) {
     if (!res.matched || res.confidence < cfg.freezeConfidenceThreshold) return;
 
     const now = Date.now();
+    if (freezingMarkets.has(res.marketId)) return;
     const last = freezeCooldown.get(res.marketId) || 0;
     if (now - last < 15 * 60 * 1000) return;
 
     const market = store.markets[res.marketId];
     if (!market || market.status !== 'open') return;
 
+    freezingMarkets.add(res.marketId);
     freezeCooldown.set(res.marketId, now);
-    await store.setMarketStatus(res.marketId, 'closed');
-    console.log(`[freeze] Froze ${market.id} ("${market.title}") confidence=${res.confidence}`);
+    try {
+      await store.setMarketStatus(res.marketId, 'closed');
+      console.log(`[freeze] Froze ${market.id} ("${market.title}") confidence=${res.confidence}`);
 
-    const isBin =
-      market.outcomes.length === 2 &&
-      market.outcomes[0] === 'Yes' &&
-      market.outcomes[1] === 'No';
+      const isBin =
+        market.outcomes.length === 2 &&
+        market.outcomes[0] === 'Yes' &&
+        market.outcomes[1] === 'No';
 
-    const row = new ActionRowBuilder();
-    if (isBin) {
+      const row = new ActionRowBuilder();
+      if (isBin) {
+        row.addComponents(
+          new ButtonBuilder()
+            .setCustomId(`resolve:${market.id}:0`)
+            .setLabel('Resolve Yes')
+            .setStyle(ButtonStyle.Primary),
+          new ButtonBuilder()
+            .setCustomId(`resolve:${market.id}:1`)
+            .setLabel('Resolve No')
+            .setStyle(ButtonStyle.Secondary)
+        );
+      } else if (res.suggestedOutcomeIdx != null) {
+        const label = `Resolve: ${market.outcomes[res.suggestedOutcomeIdx]}`.slice(0, 78);
+        row.addComponents(
+          new ButtonBuilder()
+            .setCustomId(`resolve:${market.id}:${res.suggestedOutcomeIdx}`)
+            .setLabel(label)
+            .setStyle(ButtonStyle.Primary)
+        );
+      }
       row.addComponents(
         new ButtonBuilder()
-          .setCustomId(`resolve:${market.id}:0`)
-          .setLabel('Resolve Yes')
-          .setStyle(ButtonStyle.Primary),
+          .setCustomId(`reopen:${market.id}`)
+          .setLabel('False Alarm - Reopen')
+          .setStyle(ButtonStyle.Success),
         new ButtonBuilder()
-          .setCustomId(`resolve:${market.id}:1`)
-          .setLabel('Resolve No')
+          .setCustomId(`keep:${market.id}`)
+          .setLabel('Keep Closed')
           .setStyle(ButtonStyle.Secondary)
       );
-    } else if (res.suggestedOutcomeIdx != null) {
-      const label = `Resolve: ${market.outcomes[res.suggestedOutcomeIdx]}`.slice(0, 78);
-      row.addComponents(
-        new ButtonBuilder()
-          .setCustomId(`resolve:${market.id}:${res.suggestedOutcomeIdx}`)
-          .setLabel(label)
-          .setStyle(ButtonStyle.Primary)
-      );
-    }
-    row.addComponents(
-      new ButtonBuilder()
-        .setCustomId(`reopen:${market.id}`)
-        .setLabel('False Alarm - Reopen')
-        .setStyle(ButtonStyle.Success),
-      new ButtonBuilder()
-        .setCustomId(`keep:${market.id}`)
-        .setLabel('Keep Closed')
-        .setStyle(ButtonStyle.Secondary)
-    );
 
-    await sendToChannel(cfg.commissionerChannelId, {
-      content: formatFreezeAlert({
-        market,
-        authorName,
-        content: message.content,
-        messageUrl: message.url,
-        reason: res.reason,
-        confidence: res.confidence,
-        suggestedWinner: res.suggestedOutcomeIdx
-      }),
-      components: [row]
-    });
+      await sendToChannel(cfg.commissionerChannelId, {
+        content: formatFreezeAlert({
+          market,
+          authorName,
+          content: message.content,
+          messageUrl: message.url,
+          reason: res.reason,
+          confidence: res.confidence,
+          suggestedWinner: res.suggestedOutcomeIdx
+        }),
+        components: [row]
+      });
+    } finally {
+      freezingMarkets.delete(res.marketId);
+    }
   } catch (err) {
     console.error('[freeze] Event check failed:', err.message);
   }
@@ -192,8 +228,8 @@ async function runTrashTalkHarvest(triggerLabel = 'scheduled') {
   harvesting = true;
   try {
     pruneProposals();
-    const slice = trashTalkBuffer.splice(0, trashTalkBuffer.length);
-    lastHarvestAt = Date.now();
+    const countBefore = trashTalkBuffer.length;
+    const slice = trashTalkBuffer.slice(0, countBefore);
     const proposals = await harvestTrashTalk({
       apiKey: cfg.geminiApiKey,
       model: cfg.geminiModel,
@@ -201,6 +237,9 @@ async function runTrashTalkHarvest(triggerLabel = 'scheduled') {
       existingMarkets: store.markets,
       leagueConfig: store.config
     });
+    // Clear only the processed slice AFTER Gemini succeeds so transient API errors never lose banter.
+    trashTalkBuffer.splice(0, countBefore);
+    lastHarvestAt = Date.now();
     if (!proposals.length) {
       console.log(`[harvest:${triggerLabel}] No new prop ideas from ${slice.length} messages.`);
       return 0;
@@ -223,6 +262,7 @@ async function runTrashTalkHarvest(triggerLabel = 'scheduled') {
         components: [row]
       });
     }
+    persistState();
     console.log(`[harvest:${triggerLabel}] Posted ${proposals.length} proposals to commissioner channel.`);
     return proposals.length;
   } catch (err) {
@@ -237,6 +277,7 @@ async function runTrashTalkHarvest(triggerLabel = 'scheduled') {
 async function checkCutoffsAndDigest() {
   const now = Date.now();
   const warnMs = cfg.cutoffWarnMinutes * 60 * 1000;
+  let stateChanged = false;
 
   for (const m of Object.values(store.markets)) {
     if (!m || m.status !== 'open' || !m.closesAt) continue;
@@ -245,9 +286,11 @@ async function checkCutoffsAndDigest() {
 
     if (diff > 0 && diff <= warnMs && !warnedCutoffs.has(key)) {
       warnedCutoffs.add(key);
+      stateChanged = true;
       await sendToChannel(cfg.marketsChannelId, formatCutoffWarning(m, diff / 60000, cfg.siteUrl));
     } else if (diff <= 0 && diff > -10 * 60 * 1000 && !lockedCutoffs.has(key)) {
       lockedCutoffs.add(key);
+      stateChanged = true;
       await sendToChannel(cfg.marketsChannelId, formatCutoffLocked(m, cfg.siteUrl));
     }
   }
@@ -260,8 +303,11 @@ async function checkCutoffsAndDigest() {
     trashTalkBuffer.length >= cfg.trashTalkMinMessages
   ) {
     lastDigestDayKey = clock.dayKey;
+    stateChanged = true;
     await runTrashTalkHarvest('daily-digest');
   }
+
+  if (stateChanged) persistState();
 }
 
 /* ---------- Discord Event Handlers ---------- */
@@ -272,14 +318,12 @@ client.on(Events.MessageCreate, async message => {
   const authorName = message.member?.displayName || message.author.globalName || message.author.username;
   const now = Date.now();
 
-  // Rolling channel context (last 15 messages)
   const ctx = channelContext.get(message.channelId) || [];
   const prevSlice = ctx.slice(-6);
   ctx.push({ author: authorName, content: message.content.slice(0, 400), t: now });
   if (ctx.length > 15) ctx.shift();
   channelContext.set(message.channelId, ctx);
 
-  // Rolling trash-talk buffer (cap 120)
   trashTalkBuffer.push({
     author: authorName,
     channel: message.channel?.name || 'chat',
@@ -308,9 +352,24 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    if (interaction.isAutocomplete()) {
+      const cmd = interaction.commandName;
+      if (cmd === 'rtgs-close' || cmd === 'rtgs-reopen') {
+        const focused = (interaction.options.getFocused() || '').toLowerCase();
+        const wantOpen = cmd === 'rtgs-close';
+        const choices = Object.values(store.markets)
+          .filter(m => m && m.status !== 'resolved' && (wantOpen ? m.status === 'open' : m.status === 'closed' || (m.closesAt && m.closesAt < Date.now())))
+          .filter(m => !focused || m.title.toLowerCase().includes(focused) || m.id.toLowerCase().includes(focused))
+          .slice(0, 25)
+          .map(m => ({ name: m.title.slice(0, 100), value: m.id }));
+        await interaction.respond(choices);
+      }
+      return;
+    }
+
     if (interaction.isButton()) {
       if (!isCommissionerUser(interaction.user.id)) {
-        await interaction.reply({ content: 'Only league commissioners can use these buttons.', ephemeral: true });
+        await interaction.reply({ content: 'Only league commissioners can use these buttons.', flags: MessageFlags.Ephemeral });
         return;
       }
 
@@ -319,9 +378,17 @@ client.on(Events.InteractionCreate, async interaction => {
       if (action === 'resolve') {
         await interaction.deferUpdate();
         const winnerIdx = Number(arg2);
-        const market = store.markets[arg1];
+        const market = await store.getMarketFresh(arg1);
         if (!market) {
-          await interaction.editReply({ content: 'Market not found.', components: [] });
+          await interaction.editReply({ content: 'Market no longer exists.', components: [] });
+          return;
+        }
+        if (market.status === 'resolved') {
+          const prevWinner = market.outcomes[market.winner] || 'resolved';
+          await interaction.editReply({
+            content: cleanDiscordText(`${interaction.message.content}\n\nALREADY RESOLVED as: ${prevWinner}.`),
+            components: []
+          });
           return;
         }
         await store.resolveMarket(arg1, winnerIdx);
@@ -338,8 +405,19 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (action === 'reopen') {
         await interaction.deferUpdate();
-        const m = store.markets[arg1];
-        const extra = m?.closesAt && m.closesAt < Date.now() ? { closesAt: null } : {};
+        const m = await store.getMarketFresh(arg1);
+        if (!m) {
+          await interaction.editReply({ content: 'Market no longer exists.', components: [] });
+          return;
+        }
+        if (m.status === 'resolved') {
+          await interaction.editReply({
+            content: cleanDiscordText(`${interaction.message.content}\n\nCannot reopen: market is already resolved.`),
+            components: []
+          });
+          return;
+        }
+        const extra = m.closesAt && m.closesAt < Date.now() ? { closesAt: null } : {};
         await store.setMarketStatus(arg1, 'open', extra);
         await interaction.editReply({
           content: cleanDiscordText(
@@ -369,6 +447,7 @@ client.on(Events.InteractionCreate, async interaction => {
           return;
         }
         pendingProposals.delete(arg1);
+        persistState();
         const p = entry.proposal;
         const doc = buildMarketDoc({
           title: p.title,
@@ -392,6 +471,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (action === 'drop') {
         await interaction.deferUpdate();
         pendingProposals.delete(arg1);
+        persistState();
         await interaction.editReply({
           content: cleanDiscordText(`${interaction.message.content}\n\nDISMISSED by ${interaction.user.username}.`),
           components: []
@@ -413,18 +493,18 @@ client.on(Events.InteractionCreate, async interaction => {
             siteUrl: cfg.siteUrl,
             timeZone: cfg.timeZone
           }),
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
 
       if (!isCommissionerUser(interaction.user.id)) {
-        await interaction.reply({ content: 'Commissioner access required.', ephemeral: true });
+        await interaction.reply({ content: 'Commissioner access required.', flags: MessageFlags.Ephemeral });
         return;
       }
 
       if (cmd === 'rtgs-suggest') {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const count = await runTrashTalkHarvest('manual');
         await interaction.editReply(
           count > 0
@@ -435,10 +515,14 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (cmd === 'rtgs-close' || cmd === 'rtgs-reopen') {
-        const marketId = interaction.options.getString('market_id', true).trim();
-        const m = store.markets[marketId];
+        const marketId = interaction.options.getString('market', true).trim();
+        const m = await store.getMarketFresh(marketId);
         if (!m) {
-          await interaction.reply({ content: `Market "${marketId}" not found.`, ephemeral: true });
+          await interaction.reply({ content: `Market "${marketId}" not found.`, flags: MessageFlags.Ephemeral });
+          return;
+        }
+        if (m.status === 'resolved') {
+          await interaction.reply({ content: `"${m.title}" is already resolved and cannot be changed.`, flags: MessageFlags.Ephemeral });
           return;
         }
         const nextStatus = cmd === 'rtgs-close' ? 'closed' : 'open';
@@ -446,7 +530,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await store.setMarketStatus(marketId, nextStatus, extra);
         await interaction.reply({
           content: `${nextStatus === 'closed' ? 'Closed' : 'Reopened'} "${m.title}".`,
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
       }
     }
@@ -455,9 +539,9 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isRepliable()) {
       const msg = `Action failed: ${err.message}`;
       if (interaction.deferred || interaction.replied) {
-        await interaction.followUp({ content: msg, ephemeral: true }).catch(() => {});
+        await interaction.followUp({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
       } else {
-        await interaction.reply({ content: msg, ephemeral: true }).catch(() => {});
+        await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
       }
     }
   }
@@ -478,11 +562,15 @@ async function registerSlashCommands(appId) {
     new SlashCommandBuilder()
       .setName('rtgs-close')
       .setDescription('Immediately freeze trading on a market')
-      .addStringOption(o => o.setName('market_id').setDescription('Market ID (e.g. m04)').setRequired(true)),
+      .addStringOption(o =>
+        o.setName('market').setDescription('Search market by name or ID').setRequired(true).setAutocomplete(true)
+      ),
     new SlashCommandBuilder()
       .setName('rtgs-reopen')
       .setDescription('Reopen a closed market')
-      .addStringOption(o => o.setName('market_id').setDescription('Market ID (e.g. m04)').setRequired(true))
+      .addStringOption(o =>
+        o.setName('market').setDescription('Search closed market by name or ID').setRequired(true).setAutocomplete(true)
+      )
   ].map(c => c.toJSON());
 
   const rest = new REST({ version: '10' }).setToken(cfg.discordToken);
@@ -493,14 +581,16 @@ async function registerSlashCommands(appId) {
 client.once(Events.ClientReady, async readyClient => {
   console.log(`[bot] Logged in as ${readyClient.user.tag}`);
 
-  // Pre-mark already-expired cutoffs so restart never spams old lock messages
   const now = Date.now();
+  let changed = false;
   for (const m of Object.values(store.markets)) {
     if (m?.closesAt && m.closesAt <= now) {
-      lockedCutoffs.add(`${m.id}:${m.closesAt}`);
-      warnedCutoffs.add(`${m.id}:${m.closesAt}`);
+      const key = `${m.id}:${m.closesAt}`;
+      if (!lockedCutoffs.has(key)) { lockedCutoffs.add(key); changed = true; }
+      if (!warnedCutoffs.has(key)) { warnedCutoffs.add(key); changed = true; }
     }
   }
+  if (changed) persistState();
 
   try {
     await registerSlashCommands(readyClient.application.id);
@@ -508,7 +598,6 @@ client.once(Events.ClientReady, async readyClient => {
     console.error('[commands] Registration failed:', err.message);
   }
 
-  // Subscribe to Supabase Realtime for live market cache sync + whale alerts
   store.subscribe({
     onTrade: async trade => {
       if (!trade?.id || seenTrades.has(trade.id)) return;
@@ -520,12 +609,12 @@ client.once(Events.ClientReady, async readyClient => {
     }
   });
 
-  // Periodic sync + cutoff/digest checks
   setInterval(() => checkCutoffsAndDigest().catch(e => console.error('[cutoff]', e.message)), 60 * 1000);
   setInterval(() => store.refresh().catch(e => console.error('[sync]', e.message)), 5 * 60 * 1000);
 });
 
 async function main() {
+  hydrateState();
   console.log('[bot] Connecting to Supabase...');
   await store.init();
   console.log(`[bot] Loaded ${Object.keys(store.markets).length} markets and ${Object.keys(store.players).length} bettors.`);
@@ -534,6 +623,7 @@ async function main() {
 
 function shutdown(sig) {
   console.log(`[bot] Received ${sig}, shutting down cleanly...`);
+  persistState();
   try { client.destroy(); } catch {}
   process.exit(0);
 }

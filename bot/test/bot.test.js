@@ -218,3 +218,24 @@ test('validateConfig reports missing required variables clearly', () => {
   const empty = loadConfig({});
   assert.throws(() => validateConfig(empty), /DISCORD_BOT_TOKEN/);
 });
+
+test('state persistence saves and reloads cleanly via atomic write', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { loadPersistedState, savePersistedState } = await import('../src/state.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtgs-bot-state-'));
+  const file = path.join(dir, 'state.json');
+  assert.equal(loadPersistedState(file), null);
+  savePersistedState(file, {
+    pendingProposals: { p1: { proposal: { title: 'Test prop?' }, createdAt: 123 } },
+    warnedCutoffs: ['m01:999'],
+    lockedCutoffs: [],
+    lastDigestDayKey: '2026-12-13'
+  });
+  const loaded = loadPersistedState(file);
+  assert.equal(loaded.pendingProposals.p1.proposal.title, 'Test prop?');
+  assert.deepEqual(loaded.warnedCutoffs, ['m01:999']);
+  assert.equal(loaded.lastDigestDayKey, '2026-12-13');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
