@@ -178,7 +178,10 @@ claude-header{--claude-color:var(--ink);--claude-background:var(--surface-2);--c
 .tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:var(--radius-sm);background:var(--surface-2);color:var(--ink-2);border:1px solid var(--border);white-space:nowrap}
 .tag.live{background:var(--accent-soft);color:var(--accent);border-color:var(--border)}
 .tag.closed{background:var(--warm-soft);color:var(--warm-ink);border-color:var(--warm)}
+.tag.soon{background:var(--warm-soft);color:var(--warm-ink);border-color:var(--warm)}
 .tag.resolved{background:var(--surface-2);color:var(--ink);border-color:var(--border-strong)}
+.close-row{display:flex;gap:6px;align-items:stretch}
+.close-row input{flex:1;min-width:0}
 
 /* Detail */
 .back{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:600;font-size:13px;padding:4px 0;margin-bottom:10px}
@@ -395,10 +398,51 @@ const pct=p=>Math.round(p*100)+'%';
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
 const fmtDate=t=>t?new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
-function localDateStr(ms){
+function fmtClose(ms){
+  if(!ms)return'';
+  const d=new Date(ms),now=new Date();
+  const opts={month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
+  if(d.getFullYear()!==now.getFullYear())opts.year='numeric';
+  return d.toLocaleString('en-US',opts);
+}
+function localDateTimeStr(ms){
   if(!ms)return'';
   const d=new Date(ms);
-  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());
+}
+function parseCloseInput(val){
+  if(!val||!String(val).trim())return null;
+  const s=String(val).trim();
+  const d=s.includes('T')?new Date(s):new Date(s+'T23:59:00');
+  const ms=d.getTime();
+  return Number.isFinite(ms)?ms:null;
+}
+function closeCountdown(ms){
+  if(!ms)return'';
+  const diff=ms-Date.now();
+  if(diff<=0)return'Closed';
+  if(diff<60000)return'Closes in <1m';
+  const mins=Math.ceil(diff/60000);
+  if(mins<60)return`Closes in ${mins}m`;
+  const h=Math.floor(diff/3600000);
+  const m=Math.floor((diff%3600000)/60000);
+  if(h<24)return m?`Closes in ${h}h ${m}m`:`Closes in ${h}h`;
+  const days=Math.floor(h/24);
+  const remH=h%24;
+  if(days<7)return remH?`Closes in ${days}d ${remH}h`:`Closes in ${days}d`;
+  return'Closes '+fmtClose(ms);
+}
+function closeBadgeHtml(m){
+  if(!m.closesAt||m.status==='resolved')return'';
+  const diff=m.closesAt-Date.now();
+  if(diff<=0){
+    return m.status==='open'?`<span class="num" title="Locked ${esc(fmtClose(m.closesAt))}">Locked ${fmtClose(m.closesAt)}</span>`:'';
+  }
+  if(diff<=86400000){
+    return`<span class="tag soon num" data-close-ms="${m.closesAt}" title="${esc(fmtClose(m.closesAt))}"><span aria-hidden="true">⏱</span> ${closeCountdown(m.closesAt)}</span>`;
+  }
+  return`<span class="num" data-close-ms="${m.closesAt}" title="${esc(fmtClose(m.closesAt))}">${closeCountdown(m.closesAt)}</span>`;
 }
 function floorCents(n){return Math.floor((n+1e-9)*100)/100}
 let toastT;
@@ -579,8 +623,39 @@ function renderHeader(r){
 }
 
 function adminFormDirty(){
-  const ids=['n-title','n-rules','n-outs'];
+  const ids=['n-title','n-rules','n-outs','n-close'];
   return ids.some(id=>{const el=$('#'+id);return el&&el.value.trim().length>0});
+}
+
+let openSet=new Set();
+function syncOpenSet(){
+  openSet=new Set(Object.values(S.markets).filter(tradable).map(m=>m.id));
+}
+function tickCountdowns(){
+  const now=Date.now();
+  let lockedAny=false;
+  for(const id of openSet){
+    const m=S.markets[id];
+    if(m&&!tradable(m)){lockedAny=true;break}
+  }
+  if(lockedAny){
+    syncOpenSet();
+    if(S.sheet&&S.markets[S.sheet.marketId]&&!tradable(S.markets[S.sheet.marketId])){
+      renderSheet();
+    }
+    render({bg:true});
+    return;
+  }
+  document.querySelectorAll('[data-close-ms]').forEach(el=>{
+    const ms=+el.getAttribute('data-close-ms');
+    if(!ms)return;
+    const diff=ms-now;
+    if(diff<=0){render({bg:true});return}
+    const isSoon=diff<=86400000;
+    if(isSoon&&!el.classList.contains('soon')){render({bg:true});return}
+    const txt=closeCountdown(ms);
+    el.innerHTML=isSoon?`<span aria-hidden="true">⏱</span> ${txt}`:txt;
+  });
 }
 
 function render(opts){
@@ -640,6 +715,7 @@ function render(opts){
   if(!(bg&&S.modal&&$('#modal').firstElementChild)){
     renderModal();
   }
+  syncOpenSet();
 }
 
 function bannerHtml(){
@@ -690,7 +766,7 @@ function cardHtml(m){
       <div style="display:flex;flex-direction:column;gap:6px">${order.map(i=>`<div class="outrow" style="--fill:${Math.max(4,Math.round(p[i]*100))}%"><span class="nm">${esc(m.outcomes[i])}</span><span class="bar"><i style="width:${Math.max(2,p[i]*100)}%"></i></span><span class="pc num">${pct(p[i])}</span><button type="button" class="btn btn-yes btn-sm" ${tradable(m)?'':'disabled'} onclick="openTrade('${idEsc}',${i},'buy')">Buy</button></div>`).join('')}
       ${m.outcomes.length>3?`<div><a class="more-link" href="#m-${idEsc}">+${m.outcomes.length-3} more ${m.outcomes.length-3===1?'outcome':'outcomes'}</a></div>`:''}</div>`;
   }
-  return`<div class="card">${body}<div class="card-foot"><span class="num">${money0(m.volume||0)} vol</span>${m.closesAt?`<span>closes ${fmtDate(m.closesAt)}</span>`:''}<span class="r">${statusTag(m)}</span></div></div>`;
+  return`<div class="card">${body}<div class="card-foot"><span class="num">${money0(m.volume||0)} vol</span>${closeBadgeHtml(m)}<span class="r">${statusTag(m)}</span></div></div>`;
 }
 function openTrade(id,i,side){
   const m=S.markets[id];if(!m)return;
@@ -733,7 +809,7 @@ function viewMarket(id){
     <div>
       <div class="panel">
         <div class="d-head"><div class="icon" aria-hidden="true">${catIcon(m.cat)}</div><div style="min-width:0"><div class="cat">${catName(m.cat)}</div><h1>${esc(m.title)}</h1>
-          <div class="meta"><span class="num">${money0(m.volume||0)} volume</span><span class="num">${m.trades||0} ${m.trades===1?'trade':'trades'}</span>${m.closesAt?`<span>Closes ${fmtDate(m.closesAt)}</span>`:''}${statusTag(m)}</div></div></div>
+          <div class="meta"><span class="num">${money0(m.volume||0)} volume</span><span class="num">${m.trades||0} ${m.trades===1?'trade':'trades'}</span>${closeBadgeHtml(m)}${statusTag(m)}</div></div></div>
         <div class="hero"><span class="v num">${pct(cur)}</span><span style="color:var(--ink-2);font-weight:600">${bin?'Yes':esc(m.outcomes[heroIdx])}</span><span class="d num ${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(Math.round(d*100))} pts since open</span></div>
         <canvas class="chart" id="chart" width="800" height="210" aria-label="Price history"></canvas>
         <div class="legend" id="legend"></div>
@@ -1078,13 +1154,13 @@ function viewAdmin(){
         <div class="field" id="n-outs-wrap" style="display:none"><label>Outcomes (one per line)</label><textarea id="n-outs" rows="4"></textarea></div>
         <div class="row" style="margin-top:12px"><div class="field" style="margin:0;flex:1"><label>Starting Yes chance (Yes/No only)</label><input id="n-prob" type="number" min="1" max="99" value="50"></div>
           <div class="field" style="margin:0;flex:1"><label>Liquidity</label><select id="n-b"><option value="150">Thin (prices move fast)</option><option value="250" selected>Normal</option><option value="400">Deep (prices move slow)</option></select></div></div>
-        <div class="field"><label>Closes (optional)</label><input id="n-close" type="date"></div>
+        <div class="field"><label>Closes (exact tee time, optional)</label><div class="close-row"><input id="n-close" type="datetime-local"><button type="button" class="btn btn-ghost btn-sm" onclick="$('#n-close').value=''">Clear</button></div><div class="hint">Locks trading automatically to the exact minute (your local time).</div></div>
         <div class="field"><label>Rules</label><textarea id="n-rules" rows="3" placeholder="How this resolves. Who decides. What counts."></textarea></div>
         <div class="row" style="margin-top:12px"><button type="button" class="btn btn-primary" ${S.busy?'disabled':''} onclick="createMarket()">Create market</button><span class="msg" id="n-msg"></span></div></div>
     </div>
     <div>
       <div class="panel"><h3 class="t">Manage markets</h3>
-        ${ms.map(m=>{const idEsc=esc(m.id);const isOpen=tradable(m);return`<div class="mrow"><span class="ttl">${esc(m.title)} ${statusTag(m)}</span>
+        ${ms.map(m=>{const idEsc=esc(m.id);const isOpen=tradable(m);const cut=m.closesAt?`<div class="hint num">${m.closesAt>Date.now()?'Closes ':'Locked '}${fmtClose(m.closesAt)}</div>`:'';return`<div class="mrow"><span class="ttl">${esc(m.title)} ${statusTag(m)}${cut}</span>
           ${m.status==='resolved'?`<button type="button" class="btn btn-ghost btn-sm" ${S.busy?'disabled':''} onclick="confirmDelete('${idEsc}')">Delete</button>`:
           `<select id="w-${idEsc}"><option value="">Resolve as...</option>${m.outcomes.map((o,i)=>`<option value="${i}">${esc(o)}</option>`).join('')}</select>
            <button type="button" class="btn btn-primary btn-sm" ${S.busy?'disabled':''} onclick="confirmResolve('${idEsc}')">Resolve</button>
@@ -1176,7 +1252,7 @@ async function createMarket(){
   if(!probs)probs=Array(outcomes.length).fill(1/outcomes.length);
   const b=+$('#n-b').value||250;const q=qFromProbs(probs,b);const cl=$('#n-close').value;
   const cat=$('#n-cat').value;const rules=$('#n-rules').value.trim();
-  const m={id:uid(),title,cat,outcomes,b,q,status:'open',winner:null,createdAt:Date.now(),closesAt:cl?new Date(cl+'T23:59:00').getTime():null,rules,volume:0,trades:0,history:[{t:Date.now(),p:prices(q,b)}]};
+  const m={id:uid(),title,cat,outcomes,b,q,status:'open',winner:null,createdAt:Date.now(),closesAt:parseCloseInput(cl),rules,volume:0,trades:0,history:[{t:Date.now(),p:prices(q,b)}]};
   if(type==='teams'||type==='players')m.outcomeSource=type;
   await runAdmin(async()=>{await api.set('markets/'+m.id,m,true);toast('Market created')});
 }
@@ -1287,7 +1363,7 @@ async function saveEdit(id){
   const rules=$('#e-rules').value.trim();
   const cat=$('#e-cat').value;
   const cl=$('#e-close').value;
-  const patch={title,rules,outcomes:outs,cat,closesAt:cl?new Date(cl+'T23:59:00').getTime():null};
+  const patch={title,rules,outcomes:outs,cat,closesAt:parseCloseInput(cl)};
   if(!hasTrades&&!sameList(outs,m.outcomes)){
     patch.outcomeSource=null;
     if(outs.length!==m.outcomes.length){
@@ -1382,7 +1458,7 @@ function renderModal(){
       <div class="field"><label>Question</label><input id="e-title" value="${esc(m.title)}"></div>
       <div class="field"><label>Category</label><select id="e-cat">${CATS.map(c=>`<option value="${c[0]}" ${m.cat===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></div>
       <div class="field"><label>${(m.trades||0)>0?'Outcome names (same order, same count; active trades)':'Outcomes (one per line; add or remove freely before first trade)'}</label><textarea id="e-outs" rows="${Math.min(8,Math.max(3,m.outcomes.length))}">${esc(m.outcomes.join('\n'))}</textarea></div>
-      <div class="field"><label>Closes</label><input id="e-close" type="date" value="${localDateStr(m.closesAt)}"></div>
+      <div class="field"><label>Closes (exact tee time, optional)</label><div class="close-row"><input id="e-close" type="datetime-local" value="${localDateTimeStr(m.closesAt)}"><button type="button" class="btn btn-ghost btn-sm" onclick="$('#e-close').value=''">Clear</button></div></div>
       <div class="field"><label>Rules</label><textarea id="e-rules" rows="3">${esc(m.rules||'')}</textarea></div>
       <div class="row" style="margin-top:14px"><button type="submit" class="btn btn-primary">Save</button><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button></div></form></div></div>`;
   }
@@ -1492,6 +1568,7 @@ async function bootSupabase(){
 function anonId(){try{let a=localStorage.getItem('rtgs-anon');if(!a){a='anon-'+uid();localStorage.setItem('rtgs-anon',a)}return a}catch(e){return'anon-'+uid()}}
 async function boot(){
   updateThemeBtn();
+  setInterval(tickCountdowns,5000);
   render();
   let db=null,user=null;
   try{if(window.claude&&claude.use){[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}}catch(e){}
