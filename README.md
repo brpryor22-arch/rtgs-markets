@@ -41,8 +41,18 @@ cost basis.
 ## Editing teams and players
 
 Admin -> League. One line per team: `Team name: Player, Player, Player, Player`.
-New markets built from "All teams" or "All players" use that list. Existing
-markets keep their outcome names; rename them with Edit on the market row.
+Saving automatically syncs every open market with 0 trades that tracks all teams
+or all players, plus new markets built from those lists. Markets with active
+trades keep their outcome names; rename them with Edit on the market row.
+
+## Discord Bot (`bot/`)
+
+An optional 24/7 Discord bot lives in `bot/` (Node.js + `discord.js` + Gemini
+3.5 Flash Lite + Supabase). It watches RTGS Discord channels to auto-freeze markets
+when real-world events happen (with 1-tap commissioner Resolve/Reopen buttons),
+harvests trash talk for new prop ideas (with 1-tap Publish/Dismiss buttons),
+and posts cutoff warnings and whale-bet alerts. See `bot/README.md` for setup
+and Docker deployment.
 
 ## Also published as a Claude artifact
 

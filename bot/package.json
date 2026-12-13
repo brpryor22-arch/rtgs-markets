@@ -1,0 +1,19 @@
+{
+  "name": "rtgs-markets-bot",
+  "version": "1.0.0",
+  "description": "Always-on Discord monitor, anti-past-posting auto-freezer, trash-talk market harvester, and announcer for RTGS Markets.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "discord.js": "^14.18.0",
+    "dotenv": "^16.4.7"
+  }
+}
